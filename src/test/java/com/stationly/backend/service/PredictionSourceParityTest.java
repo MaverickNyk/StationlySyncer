@@ -27,6 +27,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -127,6 +128,131 @@ class PredictionSourceParityTest {
     }
 
     // ---------------------------------------------------------------- tests
+
+    /**
+     * King's Cross, 2026-12-03: TfL sends "Check Front of Train" workings with no
+     * direction. They used to land in "outbound", putting a westbound train on
+     * the eastbound board. Mirrors the backend's `directionInference` steps 1-3.
+     */
+    @Test
+    void trainsWithNoDirectionFollowTheirPlatformNotTheOutboundDefault() {
+        ZonedDateTime now = ZonedDateTime.now();
+        String ksx = "940GZZLUKSX";
+        java.util.function.BiFunction<String, String, ArrivalPrediction> hc = (platform, direction) ->
+                arrival(ksx, "King's Cross St. Pancras Underground Station", "hammersmith-city", "Hammersmith & City",
+                        "tube", platform, direction, null, null, "Check Front of Train", now.plusMinutes(3));
+        // 1. same platform
+        List<ArrivalPrediction> xs = new ArrayList<>(List.of(hc.apply("Westbound - Platform 1", "inbound"), hc.apply("Westbound - Platform 1", null)));
+        TubeDlrBusTramMixPredictionSource.inferMissingDirections(xs);
+        assertEquals("inbound", xs.get(1).getDirection());
+        // 2. same compass word, other platform
+        xs = new ArrayList<>(List.of(hc.apply("Westbound - Platform 1", "inbound"), hc.apply("Westbound - Platform 9", null)));
+        TubeDlrBusTramMixPredictionSource.inferMissingDirections(xs);
+        assertEquals("inbound", xs.get(1).getDirection());
+        // 3. only the opposite word has directed trains
+        xs = new ArrayList<>(List.of(hc.apply("Eastbound - Platform 2", "outbound"), hc.apply("Westbound - Platform 1", null)));
+        TubeDlrBusTramMixPredictionSource.inferMissingDirections(xs);
+        assertEquals("inbound", xs.get(1).getDirection());
+        // A platform used both ways teaches nothing: left for the old default.
+        xs = new ArrayList<>(List.of(hc.apply("Platform 3", "inbound"), hc.apply("Platform 3", "outbound"), hc.apply("Platform 3", null)));
+        TubeDlrBusTramMixPredictionSource.inferMissingDirections(xs);
+        assertEquals(null, xs.get(2).getDirection());
+        // End to end: the westbound train is on the inbound board, not outbound.
+        List<ArrivalPrediction> board = new ArrayList<>(List.of(
+                arrival(ksx, "King's Cross St. Pancras Underground Station", "hammersmith-city", "Hammersmith & City",
+                        "tube", "Eastbound - Platform 2", "outbound", "940GZZLUBKG", "Barking Underground Station", "Barking", now.plusMinutes(2)),
+                hc.apply("Westbound - Platform 1", null)));
+        var out = newPipeline.transformToStationGroups(board).values().iterator().next();
+        com.fasterxml.jackson.databind.JsonNode json = mapper.valueToTree(out);
+        assertEquals(1, json.at("/lines/hammersmith-city/dirs/inbound/preds").size(), "westbound train on the inbound board: " + json);
+        assertEquals(1, json.at("/lines/hammersmith-city/dirs/outbound/preds").size(), "only the Barking train eastbound: " + json);
+    }
+
+    /**
+     * Earl's Court: a train ending its run at a reversing point is shown on the
+     * board for the platform it is at. It used to take the line's single
+     * "departing direction", which only exists at a true terminus.
+     */
+    @Test
+    void aTrainEndingItsRunMidLineFollowsItsPlatform() {
+        ZonedDateTime now = ZonedDateTime.now();
+        String ect = "940GZZLUECT";
+        List<ArrivalPrediction> xs = new ArrayList<>(List.of(
+                arrival(ect, "Earl's Court Underground Station", "district", "District", "tube",
+                        "Westbound - Platform 4", "inbound", "940GZZLURMD", "Richmond Underground Station", "Richmond", now.plusMinutes(2)),
+                arrival(ect, "Earl's Court Underground Station", "district", "District", "tube",
+                        "Eastbound - Platform 2", "outbound", "940GZZLUUPM", "Upminster Underground Station", "Upminster", now.plusMinutes(3)),
+                arrival(ect, "Earl's Court Underground Station", "district", "District", "tube",
+                        "Westbound - Platform 3", null, ect, "Earl's Court Underground Station", null, now.plusMinutes(4))));
+        var json = mapper.valueToTree(newPipeline.transformToStationGroups(xs).values().iterator().next());
+        var inbound = json.at("/lines/district/dirs/inbound/preds");
+        var outbound = json.at("/lines/district/dirs/outbound/preds");
+        assertTrue(inbound.isArray() && outbound.isArray(), "both boards present: " + json);
+        assertEquals(2, inbound.size(), "terminating train on the westbound (inbound) board: " + json);
+        assertTrue(inbound.toString().contains("Check Front of Train"), json.toString());
+        assertEquals(1, outbound.size(), "not on the eastbound board: " + json);
+    }
+
+    /**
+     * Ilford, 2026-12-04: TfL labelled EVERY Elizabeth line train "outbound", so
+     * Paddington and Shenfield trains shared one board. The route sequences say
+     * which way each destination lies from here, exactly as the picker does.
+     */
+    @Test
+    void directionAheadFollowsTheRouteNotTfLsLabels() {
+        resolver.putSequencesForTest("elizabeth",
+                "{\"inbound\":[[\"910GLIVST\",\"910GSTFD\",\"910GILFORD\",\"910GSVNKNGS\",\"910GSHENFLD\"]],"
+                + "\"outbound\":[[\"910GSHENFLD\",\"910GSVNKNGS\",\"910GILFORD\",\"910GSTFD\",\"910GLIVST\",\"910GPADTON\"]]}");
+        var here = java.util.Set.of("910GILFORD");
+        assertEquals("inbound", resolver.directionAhead("elizabeth", here, "910GSHENFLD"));
+        assertEquals("outbound", resolver.directionAhead("elizabeth", here, "910GPADTON"));
+        assertEquals("outbound", resolver.directionAhead("ELIZABETH", here, "910GSTFD"));
+        assertEquals(null, resolver.directionAhead("elizabeth", here, "910GNOWHERE"), "off-route: no answer");
+        assertEquals(null, resolver.directionAhead("elizabeth", here, "unknown"));
+        assertEquals(null, resolver.directionAhead("weaver", here, "910GSHENFLD"), "no sequences: no answer");
+        // Ahead both ways (a loop): no answer rather than a guess.
+        resolver.putSequencesForTest("tram", "{\"inbound\":[[\"A\",\"B\",\"C\"]],\"outbound\":[[\"X\",\"B\",\"C\"]]}");
+        assertEquals(null, resolver.directionAhead("tram", java.util.Set.of("B"), "C"), "C is ahead both ways");
+    }
+
+    /** Live labels are checked against the route before use (mirrors the backend's resolveRowDirections). */
+    @Test
+    void liveLabelsAreCheckedAgainstTheRoute() {
+        // Liverpool St: live consistently reversed -> the leftover row is flipped.
+        assertEquals(List.of("inbound", "outbound", "inbound"), ElizabethOvergroundPredictionSource.resolveForTest(List.of(
+                new String[]{"elizabeth", "inbound", "outbound"}, new String[]{"elizabeth", "outbound", "inbound"},
+                new String[]{"elizabeth", "", "outbound"})));
+        // Ilford: live mixed (all "outbound") -> not used for the leftover.
+        assertEquals(List.of("inbound", "outbound", ""), ElizabethOvergroundPredictionSource.resolveForTest(List.of(
+                new String[]{"elizabeth", "inbound", "outbound"}, new String[]{"elizabeth", "outbound", "outbound"},
+                new String[]{"elizabeth", "", "outbound"})));
+        // Agreeing, or no route answer on the line: live as it is.
+        assertEquals(List.of("inbound", "outbound", "inbound"), ElizabethOvergroundPredictionSource.resolveForTest(List.of(
+                new String[]{"windrush", "inbound", "inbound"}, new String[]{"windrush", "", "outbound"},
+                new String[]{"mildmay", "", "inbound"})));
+    }
+
+    /** Step 4: a lone direction-less train takes the station's platform sign, as on the backend. */
+    @Test
+    void aLoneTrainWithNoDirectionFollowsTheStationsSign() {
+        resolver.putSignsForTest("{\"district\":{\"940GZZLUECT\":{\"inbound\":\"Westbound\"}}}");
+        assertEquals("inbound", resolver.directionForSign("district", "940GZZLUECT", "Westbound"));
+        assertEquals("outbound", resolver.directionForSign("DISTRICT", "940GZZLUECT", "Eastbound"), "opposite of the other side");
+        assertNull(resolver.directionForSign("district", "940GZZLUECT", "Northbound"));
+        assertNull(resolver.directionForSign("district", "940GZZLUXXX", "Westbound"));
+        ArrivalPrediction lone = arrival("940GZZLUECT", "Earl's Court", "district", "District", "tube",
+                "Westbound - Platform 2", null, "940GZZLUEBY", "Ealing Broadway", "Ealing Broadway", ZonedDateTime.now().plusMinutes(3));
+        TubeDlrBusTramMixPredictionSource.inferMissingDirections(new ArrayList<>(List.of(lone)),
+                w -> resolver.directionForSign("district", "940GZZLUECT", w));
+        assertEquals("inbound", lone.getDirection());
+    }
+
+    /** Bad route data never throws. */
+    @Test
+    void nullBranchesInRouteDataAreSkipped() {
+        resolver.putSequencesForTest("elizabeth", "{\"inbound\":null,\"outbound\":[null,[\"A\",\"B\"]]}");
+        assertEquals("outbound", resolver.directionAhead("elizabeth", java.util.Set.of("A"), "B"));
+    }
 
     /** Southfields, 2026-11-25: Android 2.0 test builds lost the board's whole update on a null id. */
     @Test

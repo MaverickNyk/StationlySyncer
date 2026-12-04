@@ -60,12 +60,12 @@ public class ArrivalDeparturesFetchService {
     // has direction labels that are largely empty and self-contradictory; the
     // low-level copy labels every train correctly. Read the good copy, publish
     // under the subscribed id. hub -> { naptanId to read, name to keep }.
-    static final Map<String, String[]> ELIZABETH_SOURCE = Map.of(
+    public static final Map<String, String[]> ELIZABETH_SOURCE = Map.of(
             "910GLIVST", new String[] { "910GLIVSTLL", "London Liverpool Street" },
             "910GPADTON", new String[] { "910GPADTLL", "London Paddington" });
 
     // The same pairs, keyed the other way for rewriting the bulk arrivals feed.
-    static final Map<String, String[]> ELIZABETH_REPUBLISH = Map.of(
+    public static final Map<String, String[]> ELIZABETH_REPUBLISH = Map.of(
             "910GLIVSTLL", new String[] { "910GLIVST", "London Liverpool Street" },
             "910GPADTLL", new String[] { "910GPADTON", "London Paddington" });
     private static final long STATION_CACHE_TTL_MS = 60 * 60 * 1000L; // station topology changes monthly
