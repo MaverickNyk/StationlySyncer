@@ -33,6 +33,32 @@ public class TflUtils {
             "For a more comfortable journey, please carry a bottle of water with you.",
             "Please keep the doorways clear to allow other customers to board the train.");
 
+    /**
+     * Whether a TfL stop of [stopType] belongs to [mode]. Bus also takes
+     * NaptanCoachBay: the stands inside bus stations (Cromwell Road Bus
+     * Station's Stop A7, where the 111 leaves for Heathrow). Leaving them out
+     * meant the stop a route LEAVES from was missing and only the stand where
+     * it finishes was known, so the route showed no direction to board.
+     */
+    public static boolean isExpectedStopType(String mode, String stopType) {
+        return isExpectedStopType(mode, stopType, false);
+    }
+
+    /**
+     * As above, knowing whether the stop is on the route's stop order. Bus
+     * then also takes NaptanRailAccessArea: TfL types some real bus stops so
+     * (Sunny Way, Metcalf Road, Aldgate Station; 75 on 2026-12-04, buses due
+     * at 58 of them). Only when the route's stop order includes the stop, so
+     * a real rail access area listed on a bus route is never taken.
+     */
+    public static boolean isExpectedStopType(String mode, String stopType, boolean onBusRouteOrder) {
+        if (mode == null || stopType == null) return false;
+        String m = mode.toLowerCase();
+        if ("bus".equals(m) && "NaptanCoachBay".equals(stopType)) return true;
+        if ("bus".equals(m) && onBusRouteOrder && "NaptanRailAccessArea".equals(stopType)) return true;
+        return stopType.equals(MODE_STOPTYPE_MAP.get(m));
+    }
+
     public static String getExpectedStopType(String mode) {
         return MODE_STOPTYPE_MAP.get(mode.toLowerCase());
     }

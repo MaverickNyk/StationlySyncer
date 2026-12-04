@@ -171,6 +171,11 @@ public class StationService {
         // 3. Process lines in parallel to build "Fresh" state in-memory
         log.info("🔄 [{}] Step 3: Processing lines in parallel...", modeName);
         Map<String, Station> freshStationsMap = new java.util.concurrent.ConcurrentHashMap<>();
+        // Lines whose stop list AND both route sequences came back from TfL:
+        // only these are trusted to say which stops a line no longer calls at.
+        Set<String> cleanLines = java.util.concurrent.ConcurrentHashMap.newKeySet();
+        // "naptanId|lineId" for every stop a clean line was seen at this run.
+        Set<String> seenPairs = java.util.concurrent.ConcurrentHashMap.newKeySet();
         java.util.concurrent.ExecutorService executor = java.util.concurrent.Executors.newFixedThreadPool(5);
         List<java.util.concurrent.Future<?>> futures = new ArrayList<>();
 
@@ -181,7 +186,9 @@ public class StationService {
 
             futures.add(executor.submit(() -> {
                 try {
-                    processLineForBatch(currentLineId, modeName, freshStationsMap, existingStations);
+                    if (processLineForBatch(currentLineId, modeName, freshStationsMap, existingStations, seenPairs)) {
+                        cleanLines.add(currentLineId);
+                    }
                 } catch (Exception e) {
                     log.error("❌ [{}] Failed to process line {}: {}", modeName, currentLineId, e.getMessage());
                 }
@@ -198,6 +205,16 @@ public class StationService {
         }
         executor.shutdown();
         log.info("✅ [{}] Step 3: Processed {} lines", modeName, lines.size());
+
+        // 3b. Take away what TfL no longer runs (full mode sync only). Without
+        // this a stop kept every route it ever had: County Hall still listed
+        // the 68 months after it stopped calling, and the app offered a route
+        // with no direction to pick.
+        if (lineId == null) {
+            Set<String> currentLines = new HashSet<>();
+            for (Map<String, Object> l : lines) currentLines.add((String) l.get("id"));
+            pruneGoneLines(modeName, currentLines, cleanLines, seenPairs, freshStationsMap, existingStations);
+        }
 
         // 4. Diff and Identify Changed Stations
         log.info("🔍 [{}] Step 4: Validating changes against existing DB...", modeName);
@@ -295,7 +312,7 @@ public class StationService {
         Map<String, Station> existingStations = getSavedStations(null, lineId);
 
         try {
-            processLineForBatch(lineId, modeName, stationsToSave, existingStations);
+            processLineForBatch(lineId, modeName, stationsToSave, existingStations, null);
 
             // Diff and Save (Simplified for single line - just save what we processed if
             // changed)
@@ -319,29 +336,67 @@ public class StationService {
         }
     }
 
-    private void processLineForBatch(String lineId, String modeName, Map<String, Station> freshMap,
-            Map<String, Station> existingStations) {
+    /**
+     * Merge one line's stops into [freshMap]. Returns true when TfL answered in
+     * full (stop list and both sequences), and only then, with [seenPairs]
+     * given, are this line's directions at each stop rebuilt from scratch
+     * rather than added to: a stop that lost a direction loses it here.
+     */
+    private boolean processLineForBatch(String lineId, String modeName, Map<String, Station> freshMap,
+            Map<String, Station> existingStations, Set<String> seenPairs) {
         // 1. Fetch Basic Station Info (StopPoints)
-        List<Map<String, Object>> stopPoints = tflApiClient.getStopPointsByLine(lineId);
+        List<Map<String, Object>> stopPoints = withTflRetry(() -> tflApiClient.getStopPointsByLine(lineId));
         if (stopPoints == null || stopPoints.isEmpty()) {
-            return;
+            return false;
         }
 
-        // 2. Fetch Route Sequences (Inbound & Outbound)
+        // 2. Fetch Route Sequences (Inbound & Outbound). Null = TfL failed.
         Set<String> inboundIds = fetchNaptanIdsFromRouteSequence(lineId, "inbound");
         Set<String> outboundIds = fetchNaptanIdsFromRouteSequence(lineId, "outbound");
+        boolean clean = inboundIds != null && outboundIds != null;
+        if (inboundIds == null) inboundIds = Collections.emptySet();
+        if (outboundIds == null) outboundIds = Collections.emptySet();
 
         // 3. Process each StopPoint & Aggregate
+        Set<String> pairs = clean ? seenPairs : null;
         for (Map<String, Object> sp : stopPoints) {
-            updateStationInBatch(sp, lineId, modeName, inboundIds, outboundIds, freshMap, existingStations);
+            updateStationInBatch(sp, lineId, modeName, inboundIds, outboundIds, freshMap, existingStations, pairs);
+        }
+        return clean;
+    }
+
+    /** Waits before each retry of a TfL call that was rate limited or failed on TfL's side. */
+    long[] tflRetryWaitsMs = {5_000, 15_000, 30_000};
+
+    /**
+     * Run a TfL call, retrying on 429 (too many requests) and 5xx. A sync is a
+     * few thousand calls and shares TfL's per-key limit with the backend: on
+     * staging, 94 calls in one run were refused, and every route they belonged
+     * to was left unrefreshed. Other errors are not retried.
+     */
+    <T> T withTflRetry(java.util.function.Supplier<T> call) {
+        for (int attempt = 0; ; attempt++) {
+            try {
+                return call.get();
+            } catch (org.springframework.web.reactive.function.client.WebClientResponseException e) {
+                boolean retryable = e.getStatusCode().value() == 429 || e.getStatusCode().is5xxServerError();
+                if (!retryable || attempt >= tflRetryWaitsMs.length) throw e;
+                log.warn("⏳ TfL {} on attempt {}; retrying in {}ms", e.getStatusCode().value(), attempt + 1, tflRetryWaitsMs[attempt]);
+                try {
+                    Thread.sleep(tflRetryWaitsMs[attempt]);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                }
+            }
         }
     }
 
     private Set<String> fetchNaptanIdsFromRouteSequence(String lineId, String direction) {
         try {
-            Map<String, Object> routeSeq = tflApiClient.getRouteSequence(lineId, direction);
+            Map<String, Object> routeSeq = withTflRetry(() -> tflApiClient.getRouteSequence(lineId, direction));
             if (routeSeq == null)
-                return Collections.emptySet();
+                return null; // no answer: unknown, not "calls nowhere"
 
             List<Map<String, Object>> orderedRoutes = (List<Map<String, Object>>) routeSeq.get("orderedLineRoutes");
             if (orderedRoutes == null)
@@ -357,19 +412,19 @@ public class StationService {
             return naptanIds;
         } catch (Exception e) {
             log.warn("⚠️ Failed to fetch {} route sequence for line {}: {}", direction, lineId, e.getMessage());
-            return Collections.emptySet();
+            return null;
         }
     }
 
     private void updateStationInBatch(Map<String, Object> sp, String lineId, String modeName,
             Set<String> inboundIds, Set<String> outboundIds, Map<String, Station> freshMap,
-            Map<String, Station> existingStations) {
+            Map<String, Station> existingStations, Set<String> seenPairs) {
 
         String stopType = (String) sp.get("stopType");
         String naptanId = (String) sp.get("naptanId");
 
-        String expectedStopType = com.stationly.backend.util.TflUtils.getExpectedStopType(modeName);
-        if (expectedStopType == null || !expectedStopType.equals(stopType)) {
+        boolean onRoute = inboundIds.contains(naptanId) || outboundIds.contains(naptanId);
+        if (!com.stationly.backend.util.TflUtils.isExpectedStopType(modeName, stopType, onRoute)) {
             return;
         }
 
@@ -398,7 +453,7 @@ public class StationService {
                 }
             }
             // Now merge current line info into currentFresh
-            mergeLineInfoIntoStation(currentFresh, sp, lineId, modeName, inboundIds, outboundIds);
+            mergeLineInfoIntoStation(currentFresh, sp, lineId, modeName, inboundIds, outboundIds, seenPairs);
             return currentFresh;
         });
     }
@@ -449,7 +504,7 @@ public class StationService {
     }
 
     private void mergeLineInfoIntoStation(Station station, Map<String, Object> sp, String lineId, String modeName,
-            Set<String> inboundIds, Set<String> outboundIds) {
+            Set<String> inboundIds, Set<String> outboundIds, Set<String> seenPairs) {
         // Update core fields (Always take latest from TfL)
         station.setCommonName((String) sp.get("commonName"));
         station.setLat((Double) sp.get("lat"));
@@ -481,13 +536,72 @@ public class StationService {
                         .directions(new ArrayList<>())
                         .build());
 
-        // Directions
+        // Directions. On a clean line, the first time this run reaches the stop
+        // the old directions go: TfL's answer replaces them, not adds to them.
+        if (seenPairs != null && seenPairs.add(station.getNaptanId() + "|" + lineId)) {
+            lineDetails.getDirections().clear();
+        }
         if (inboundIds.contains(station.getNaptanId()) && !lineDetails.getDirections().contains("inbound"))
             lineDetails.getDirections().add("inbound");
         if (outboundIds.contains(station.getNaptanId()) && !lineDetails.getDirections().contains("outbound"))
             lineDetails.getDirections().add("outbound");
 
         generateSearchKeys(station);
+    }
+
+    /**
+     * After a full mode sync: remove from each stop the lines of [modeName]
+     * that no longer call there.
+     *
+     * A line is removed from a stop when
+     *   - it is a clean line this run (TfL answered in full) and the stop was
+     *     not on it, or
+     *   - TfL no longer runs it at all (not in [currentLines]).
+     * Lines TfL failed to answer for are left alone, and if fewer than half
+     * the lines came back clean nothing is removed (a TfL bad day must not
+     * empty the map). A stop left with no lines of the mode loses the mode;
+     * the document stays, so saved boards keep working.
+     *
+     * Changed stops not already in [freshMap] are put there, so the normal
+     * diff saves them.
+     */
+    void pruneGoneLines(String modeName, Set<String> currentLines, Set<String> cleanLines,
+            Set<String> seenPairs, Map<String, Station> freshMap, Map<String, Station> existingStations) {
+        if (currentLines.isEmpty() || cleanLines.size() * 2 < currentLines.size()) {
+            log.warn("⚠️ [{}] Only {}/{} lines answered in full; not removing any lines from stops",
+                    modeName, cleanLines.size(), currentLines.size());
+            return;
+        }
+        Set<String> ids = new HashSet<>(existingStations.keySet());
+        ids.addAll(freshMap.keySet());
+        int removed = 0, stops = 0;
+        for (String id : ids) {
+            Station s = freshMap.get(id);
+            boolean fromExisting = s == null;
+            if (fromExisting) s = existingStations.get(id);
+            if (s == null || s.getModes() == null) continue;
+            Station.ModeGroup mg = s.getModes().get(modeName);
+            if (mg == null || mg.getLines() == null) continue;
+            List<String> gone = new ArrayList<>();
+            for (String line : mg.getLines().keySet()) {
+                boolean notRun = !currentLines.contains(line);
+                boolean notHere = cleanLines.contains(line) && !seenPairs.contains(id + "|" + line);
+                if (notRun || notHere) gone.add(line);
+            }
+            if (gone.isEmpty()) continue;
+            if (fromExisting) {
+                s = deepCopyStation(s);
+                mg = s.getModes().get(modeName);
+            }
+            for (String line : gone) mg.getLines().remove(line);
+            if (mg.getLines().isEmpty()) s.getModes().remove(modeName);
+            generateSearchKeys(s);
+            s.setLastUpdatedTime(TimeUtils.nowMs());
+            freshMap.put(id, s);
+            removed += gone.size();
+            stops++;
+        }
+        log.info("🧹 [{}] Removed {} lines no longer calling, across {} stops", modeName, removed, stops);
     }
 
     private Map<String, Station> getSavedStations(String modeName, String lineId) {
