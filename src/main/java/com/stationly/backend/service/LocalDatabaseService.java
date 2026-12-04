@@ -35,6 +35,12 @@ public interface LocalDatabaseService {
     java.util.Map<String, String> getAllRouteDirections();
     long getRouteDirectionsWatermark();
 
+    // Durable mirror of routes/{lineId}.sequencesJson (ordered stops per branch,
+    // per direction), so RouteDirectionResolver.directionAhead works on boot
+    // without Firestore reads. One row per line.
+    void upsertRouteSequences(String lineId, String sequencesJson);
+    java.util.Map<String, String> getAllRouteSequences();
+
     /** Station notices' state (what the last poll meant, what phones were told), as JSON by name. */
     String getNoticeState(String name);
     void saveNoticeState(String name, String json);
