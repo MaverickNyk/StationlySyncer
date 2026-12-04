@@ -119,6 +119,7 @@ public class LocalDatabaseServiceImpl implements LocalDatabaseService {
             stmt.execute(indexStopType);
             stmt.execute(createSubscribedStations);
             stmt.execute(createRouteDirections);
+            stmt.execute("CREATE TABLE IF NOT EXISTS route_sequences (lineId TEXT PRIMARY KEY, sequences_json TEXT)");
             stmt.execute("CREATE TABLE IF NOT EXISTS station_notice_state (name TEXT PRIMARY KEY, json TEXT)");
             log.info("SQLITE: ✅ Database tables verified/created successfully.");
         }
@@ -527,6 +528,31 @@ public class LocalDatabaseServiceImpl implements LocalDatabaseService {
             }
         } catch (SQLException e) {
             log.error("SQLITE: ❌ Failed to retrieve route directions", e);
+        }
+        return results;
+    }
+
+    @Override
+    public void upsertRouteSequences(String lineId, String sequencesJson) {
+        String sql = "INSERT OR REPLACE INTO route_sequences (lineId, sequences_json) VALUES (?, ?)";
+        try (Connection conn = getConnection(); PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, lineId);
+            pstmt.setString(2, sequencesJson);
+            pstmt.executeUpdate();
+        } catch (SQLException e) {
+            log.error("SQLITE: ❌ Failed to save route sequences for {}", lineId, e);
+        }
+    }
+
+    @Override
+    public Map<String, String> getAllRouteSequences() {
+        Map<String, String> results = new HashMap<>();
+        try (Connection conn = getConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery("SELECT lineId, sequences_json FROM route_sequences")) {
+            while (rs.next()) results.put(rs.getString("lineId"), rs.getString("sequences_json"));
+        } catch (SQLException e) {
+            log.error("SQLITE: ❌ Failed to retrieve route sequences", e);
         }
         return results;
     }

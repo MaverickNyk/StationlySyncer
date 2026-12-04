@@ -68,6 +68,10 @@ public class ElizabethOvergroundPredictionSource implements PredictionSource {
         String destId;
         String displayName;
         String direction = "";
+        /** Where the destination lies ahead on the route (the picker's rule), or "". */
+        String routeDir = "";
+        /** TfL's live label (by destination, then platform), or "". */
+        String liveDir = "";
     }
 
     @Override
@@ -101,14 +105,18 @@ public class ElizabethOvergroundPredictionSource implements PredictionSource {
         // collapsed. Two real trains can't share one platform at one minute.
         Set<String> seenRows = new LinkedHashSet<>();
         List<BoardRow> rows = new ArrayList<>();
+        Set<String> here = routeDirectionResolver.hereIds(stationId);
         ctx.getArrivalDeparturesByLine().forEach((lineId, entries) -> {
             for (ArrivalDeparture entry : entries) {
-                BoardRow row = toBoardRow(stationId, lineId, ctx.getArrivalDeparturesMode(), entry, dirByDest, dirByPlatform, helpers);
+                BoardRow row = toBoardRow(stationId, here, lineId, ctx.getArrivalDeparturesMode(), entry, dirByDest, dirByPlatform, helpers);
                 if (row != null && seenRows.add(row.lineId + "|" + row.destId + "|" + row.eta + "|" + row.rawPlatform)) {
                     rows.add(row);
                 }
             }
         });
+
+        // Pass 1: the route first, TfL's live labels checked against it.
+        resolveRowDirections(rows);
 
         // Pass 2: platforms on these railways are usually direction-bound —
         // rows the confident signals missed inherit the direction already
@@ -193,7 +201,7 @@ public class ElizabethOvergroundPredictionSource implements PredictionSource {
     }
 
     /** Filters one raw board entry; null when it must not reach the payload. */
-    private BoardRow toBoardRow(String stationId, String lineId, String mode, ArrivalDeparture entry,
+    private BoardRow toBoardRow(String stationId, Set<String> here, String lineId, String mode, ArrivalDeparture entry,
                                 Map<String, String> dirByDest, Map<String, String> dirByPlatform,
                                 DataTransformationService helpers) {
         // Entries carry no lineId today; if TfL ever starts sending one,
@@ -238,14 +246,17 @@ public class ElizabethOvergroundPredictionSource implements PredictionSource {
         // renders two different ways depending on which feed it came from.
         row.displayName = helpers.cleanDestinationName(entry.getDestinationName());
 
-        // Direction pass 1 — confident signals only, CORRECTED order
-        // (destination map first; see class doc).
-        String direction = valueOrEmpty(entry.getDestinationNaptanId() != null ? dirByDest.get(entry.getDestinationNaptanId()) : null);
-        if (direction.isEmpty() && rawPlatform.toLowerCase().contains("inbound")) direction = "inbound";
-        if (direction.isEmpty() && !DataTransformationService.isUnassignedPlatform(rawPlatform)) {
-            direction = valueOrEmpty(dirByPlatform.get(rawPlatform));
+        // Direction signals, combined by resolveRowDirections: the route first
+        // (the picker's rule, RouteDirectionResolver.directionAhead), then TfL's
+        // live label (destination map, "inbound" in the platform text, platform
+        // map), used only where it agrees with the route at this station.
+        row.routeDir = valueOrEmpty(routeDirectionResolver.directionAhead(lineId, here, entry.getDestinationNaptanId()));
+        String live = valueOrEmpty(entry.getDestinationNaptanId() != null ? dirByDest.get(entry.getDestinationNaptanId()) : null);
+        if (live.isEmpty() && rawPlatform.toLowerCase().contains("inbound")) live = "inbound";
+        if (live.isEmpty() && !DataTransformationService.isUnassignedPlatform(rawPlatform)) {
+            live = valueOrEmpty(dirByPlatform.get(rawPlatform));
         }
-        row.direction = direction;
+        row.liveDir = live;
         return row;
     }
 
@@ -275,5 +286,43 @@ public class ElizabethOvergroundPredictionSource implements PredictionSource {
 
     private static String valueOrEmpty(String s) {
         return s == null ? "" : s;
+    }
+
+    /**
+     * Pass 1: each row's direction from the route, else TfL's live label, but
+     * only after checking the live labels against the rows the route placed on
+     * that line here: agreeing (or nothing to compare) = as they are;
+     * consistently reversed (Liverpool Street) = flipped; mixed (Ilford, every
+     * train "outbound") = not used, the later passes decide.
+     *
+     * ⚠️ Mirrors resolveRowDirections in the backend's predictionUtils.ts.
+     */
+    static void resolveRowDirections(List<BoardRow> rows) {
+        Map<String, int[]> tally = new HashMap<>(); // lineId -> {agree, disagree}
+        for (BoardRow r : rows) {
+            if (r.routeDir.isEmpty() || !("inbound".equals(r.liveDir) || "outbound".equals(r.liveDir))) continue;
+            int[] t = tally.computeIfAbsent(r.lineId, k -> new int[2]);
+            if (r.routeDir.equals(r.liveDir)) t[0]++; else t[1]++;
+        }
+        for (BoardRow r : rows) {
+            if (!r.routeDir.isEmpty()) { r.direction = r.routeDir; continue; }
+            int[] t = tally.get(r.lineId);
+            String live = r.liveDir;
+            if (live.isEmpty() || t == null || t[1] == 0) r.direction = live;
+            else if (t[0] > 0 || !("inbound".equals(live) || "outbound".equals(live))) r.direction = "";
+            else r.direction = "inbound".equals(live) ? "outbound" : "inbound";
+        }
+    }
+
+    /** Tests: run [resolveRowDirections] on (lineId, routeDir, liveDir) triples; returns the directions. */
+    public static List<String> resolveForTest(List<String[]> triples) {
+        List<BoardRow> rows = new ArrayList<>();
+        for (String[] t : triples) {
+            BoardRow r = new BoardRow();
+            r.lineId = t[0]; r.routeDir = t[1]; r.liveDir = t[2];
+            rows.add(r);
+        }
+        resolveRowDirections(rows);
+        return rows.stream().map(r -> r.direction).collect(Collectors.toList());
     }
 }
