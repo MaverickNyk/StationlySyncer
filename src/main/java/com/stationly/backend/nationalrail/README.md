@@ -1,5 +1,15 @@
 # National Rail (Darwin) module
 
+> **2026-12-11: read `docs/NATIONAL_RAIL_V2_PLAN.md` (repo root) first.** It is the plan of record and
+> supersedes this document's delivery, selection and station-model design (National Rail
+> gets its own `railStations` collection, a separate provider behind the shared board and
+> delivery pipeline, LDBWS polling before the Push Port mirror). The data research here
+> (station list, identifiers, Darwin facts, measurements) still stands.
+
+> For this module specifically: the live path must publish through the existing change
+> detection, `FcmService` and `LiveStreamPublisher`, not its own notifier; the first data
+> source is LDBWS polling of subscribed `9100…` stations. The SQLite mirror is phase 2.
+
 Self-contained package (`com.stationly.backend.nationalrail`) adding National
 Rail departures alongside the TfL feed. Gated by `nationalrail.enabled` (default
 **off**). Own SQLite mirror, no shared DB — dark-launchable independently.

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Elizabeth line and Overground overlap</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#FFC819}a:hover{color:#ffe07a}
+</style>
+</helmet>
+<div style="width: 1760px; height: 1000px; box-sizing: border-box; background: #0A0A0A; color: #FFFFFF; font-family: -apple-system, system-ui, 'Segoe UI', sans-serif; padding: 48px 56px; display: flex; flex-direction: column; gap: 28px">
+  <div style="display: flex; flex-direction: column; gap: 8px; max-width: 1100px">
+    <h1 style="margin: 0; font-size: 36px; font-weight: 700">Who shows which train</h1>
+    <p style="margin: 0; font-size: 17px; line-height: 1.5; color: rgba(255,255,255,0.75)">Elizabeth line and Overground trains are in both feeds: TfL's and National Rail's Darwin. The rule is to follow the question the board answers. A TfL board answers "next Elizabeth line train". A National Rail board answers "every train that gets me there", whoever runs it.</p>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px">
+    <div style="display: flex; flex-direction: column; gap: 12px; padding: 22px; border-radius: 18px; background: #161616">
+      <span style="display: flex; align-items: center; gap: 10px"><span style="width: 22px; height: 22px; border-radius: 6px; background: #1D3E89"></span><span style="font-size: 20px; font-weight: 650">National Rail only</span></span>
+      <span style="font-size: 14px; color: #8F8F8F">About 2,490 stations · Woking, Reading West, Manchester Piccadilly</span>
+      <span style="font-size: 15px; line-height: 1.5; color: rgba(255,255,255,0.85)">Only the National Rail board exists. No overlap to handle.</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 12px; padding: 22px; border-radius: 18px; background: #161616; border: 1.5px solid #FFC819">
+      <span style="display: flex; align-items: center; gap: 10px"><span style="width: 22px; height: 22px; border-radius: 6px; background: #1D3E89"></span><span style="width: 22px; height: 22px; border-radius: 6px; background: #6950A1; margin-left: -6px"></span><span style="width: 22px; height: 22px; border-radius: 6px; background: #EE7C0E; margin-left: -6px"></span><span style="font-size: 20px; font-weight: 650">Shared</span></span>
+      <span style="font-size: 14px; color: #8F8F8F">152 stations: 111 with Overground, 38 with Elizabeth line, 3 with both (Liverpool Street, Stratford, Romford). Paddington, Clapham Junction, Abbey Wood, Barking</span>
+      <span style="font-size: 15px; line-height: 1.5; color: rgba(255,255,255,0.85)">Both boards can be added. The National Rail board shows <strong>every</strong> train, Elizabeth line and Overground included, each labelled with its line colour. The TfL boards stay exactly as they are. Search shows "Also here: Elizabeth line, Tube" so people pick the board they mean.</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 12px; padding: 22px; border-radius: 18px; background: #161616">
+      <span style="display: flex; align-items: center; gap: 10px"><span style="width: 22px; height: 22px; border-radius: 6px; background: #6950A1"></span><span style="font-size: 20px; font-weight: 650">Only TfL trains call</span></span>
+      <span style="font-size: 14px; color: #8F8F8F">Bond Street, Canary Wharf, Custom House, Brondesbury, Hackney Central. Worked out daily from the timetable</span>
+      <span style="font-size: 15px; line-height: 1.5; color: rgba(255,255,255,0.85)">National Rail search still finds them, but offers a one-tap switch to the Elizabeth line or Overground board instead of making a National Rail board. TfL's own data is better there and the board would be a duplicate.</span>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px">
+    <div style="display: flex; flex-direction: column; gap: 10px; padding: 22px; border-radius: 18px; background: #111111">
+      <span style="font-size: 13px; color: #8F8F8F; letter-spacing: 0.08em; text-transform: uppercase">Example</span>
+      <span style="font-size: 17px; font-weight: 600">Paddington, calling at Reading</span>
+      <div style="display: grid; grid-template-columns: 56px minmax(0, 1fr) 120px; gap: 8px 12px; font-size: 15px; color: #FFC819">
+        <span>07:45</span><span>Reading</span><span style="color: rgba(255,200,25,0.75)">GWR</span>
+        <span>07:48</span><span>Reading</span><span><span style="font-size: 12px; color: #fff; background: #6950A1; border-radius: 5px; padding: 2px 6px">Elizabeth line</span></span>
+        <span>07:57</span><span>Bristol Temple Meads</span><span style="color: rgba(255,200,25,0.75)">GWR</span>
+      </div>
+      <span style="font-size: 14px; line-height: 1.5; color: rgba(255,255,255,0.7)">Leaving the Elizabeth line out (what July did) would hide trains that get this person to Reading.</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 10px; padding: 22px; border-radius: 18px; background: #111111">
+      <span style="font-size: 13px; color: #8F8F8F; letter-spacing: 0.08em; text-transform: uppercase">Data and ids</span>
+      <span style="font-size: 15px; line-height: 1.55; color: rgba(255,255,255,0.85)">One source per board, so times agree inside a board. National Rail board: Darwin for every train. TfL boards: TfL, unchanged.<br><br>Separate ids, never merged: <span style="font-family: ui-monospace, Menlo, monospace; font-size: 13px">9100PADTON</span> National Rail, <span style="font-family: ui-monospace, Menlo, monospace; font-size: 13px">910GPADTON</span> Elizabeth line, <span style="font-family: ui-monospace, Menlo, monospace; font-size: 13px">940GZZLUPAC</span> Tube. National Rail stations carry their own stationNaptan so they never group with a TfL station by name.</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 10px; padding: 22px; border-radius: 18px; background: #111111">
+      <span style="font-size: 13px; color: #8F8F8F; letter-spacing: 0.08em; text-transform: uppercase">Options weighed</span>
+      <span style="font-size: 15px; line-height: 1.5; color: rgba(255,255,255,0.85)"><strong style="color: #FF8A65">A. Leave TfL trains off National Rail boards.</strong> Hides trains people want. Rejected.</span>
+      <span style="font-size: 15px; line-height: 1.5; color: rgba(255,255,255,0.85)"><strong style="color: #8F8F8F">B. One merged "Trains" board at shared stations.</strong> Nicest end state, but needs the station grouping reworked. Later.</span>
+      <span style="font-size: 15px; line-height: 1.5; color: rgba(255,255,255,0.85)"><strong style="color: #4ADE80">C. Both boards, National Rail shows everything, TfL-only stations redirect.</strong> Chosen for v1.</span>
+      <span style="font-size: 14px; line-height: 1.5; color: rgba(255,255,255,0.7)">Known cost: someone with both boards sees the same Elizabeth line train twice, possibly a minute apart.</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1760,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

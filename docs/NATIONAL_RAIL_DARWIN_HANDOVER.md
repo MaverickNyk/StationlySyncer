@@ -1,5 +1,11 @@
 # National Rail (Darwin) — Syncer Integration Handover
 
+> **2026-12-11: read `docs/NATIONAL_RAIL_V2_PLAN.md` first.** It is the plan of record and
+> supersedes this document's delivery, selection and station-model design (National Rail
+> gets its own `railStations` collection, a separate provider behind the shared board and
+> delivery pipeline, LDBWS polling before the Push Port mirror). The data research here
+> (station list, identifiers, Darwin facts, measurements) still stands.
+
 **Date:** 2026-07-21, **updated 2026-07-25** (see §0)
 **Branch:** `dev_national_rail_integration`
 **Status:** 🟡 Module compiles (`mvn compile` → BUILD SUCCESS), **disabled by default**, four Darwin wire clients stubbed. Not deployed.
