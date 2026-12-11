@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Where are you going</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#FFC819}a:hover{color:#ffe07a}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0A0A0A; color: #FFFFFF; font-family: -apple-system, system-ui, 'Segoe UI', sans-serif; padding: 56px 20px 24px; display: flex; flex-direction: column; gap: 14px">
+  <div style="display: flex; align-items: center; gap: 12px">
+    <button aria-label="Back" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid rgba(255,255,255,0.12); background: #161616; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+    <span style="font-size: 13px; color: #8F8F8F; letter-spacing: 0.08em; text-transform: uppercase">London Waterloo · Step 3 of 3</span>
+  </div>
+  <h1 style="margin: 0; font-size: 28px; font-weight: 700">Where are you going?</h1>
+
+  <button style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; background: #161616; border: 1px solid rgba(255,255,255,0.12); color: #fff; text-align: left">
+    <span style="width: 20px; height: 20px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.35); box-sizing: border-box"></span>
+    <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600">All departures</span><span style="font-size: 13px; color: rgba(255,255,255,0.7)">Every train from Waterloo, like the station board</span></span>
+  </button>
+
+  <div style="display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: 14px; background: #161616; border: 1.5px solid #FFC819">
+    <span style="display: flex; align-items: center; gap: 12px"><span style="width: 20px; height: 20px; border-radius: 10px; border: 6px solid #FFC819; box-sizing: border-box"></span><span style="font-size: 16px; font-weight: 600">Trains calling at</span></span>
+    <label style="display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; border-radius: 12px; background: #222222">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8F8F8F" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+      <input placeholder="Any station these trains stop at" aria-label="Calling at" style="flex: 1; background: transparent; border: 0; color: #fff; font-size: 15px; outline: none">
+    </label>
+    <span style="font-size: 12px; color: #8F8F8F">Most frequent from here</span>
+    <div style="display: flex; flex-wrap: wrap; gap: 8px">
+      <button style="height: 36px; padding: 0 12px; border-radius: 18px; border: 0; background: #FFC819; color: #000; font-size: 14px; font-weight: 600">Woking ✓</button>
+      <button style="height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid rgba(255,255,255,0.2); background: transparent; color: #fff; font-size: 14px">Clapham Junction</button>
+      <button style="height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid rgba(255,255,255,0.2); background: transparent; color: #fff; font-size: 14px">Surbiton</button>
+      <button style="height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid rgba(255,255,255,0.2); background: transparent; color: #fff; font-size: 14px">Guildford</button>
+      <button style="height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid rgba(255,255,255,0.2); background: transparent; color: #fff; font-size: 14px">Richmond</button>
+      <button style="height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid rgba(255,255,255,0.2); background: transparent; color: #fff; font-size: 14px">Basingstoke</button>
+      <button style="height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid rgba(255,255,255,0.2); background: transparent; color: #fff; font-size: 14px">Southampton Central</button>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 14px; background: #111111">
+    <span style="font-size: 12px; color: #8F8F8F; letter-spacing: 0.08em; text-transform: uppercase">Preview · next trains calling at Woking</span>
+    <div style="display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 6px 10px; font-size: 15px; color: #FFC819">
+      <span>07:42</span><span>Portsmouth Harbour</span><span style="color: rgba(255,200,25,0.75)">fast</span>
+      <span>07:50</span><span>Guildford</span><span style="color: rgba(255,200,25,0.75)">stopping</span>
+      <span>07:53</span><span>Basingstoke</span><span style="color: rgba(255,200,25,0.75)">fast</span>
+    </div>
+    <span style="font-size: 12px; color: #8F8F8F">About 12 trains an hour</span>
+  </div>
+
+  <a href="#" style="margin-top: auto; display: flex; align-items: center; justify-content: center; height: 52px; border-radius: 14px; background: #FFC819; color: #000; font-size: 16px; font-weight: 700; text-decoration: none">Add board: Waterloo to Woking</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

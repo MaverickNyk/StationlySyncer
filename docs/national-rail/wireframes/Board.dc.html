@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>National Rail board</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#FFC819}a:hover{color:#ffe07a}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0A0A0A; color: #FFFFFF; font-family: -apple-system, system-ui, 'Segoe UI', sans-serif; padding: 56px 16px 24px; display: flex; flex-direction: column; gap: 14px">
+  <h1 style="margin: 0 4px; font-size: 26px; font-weight: 700">Your boards</h1>
+
+  <section style="display: flex; flex-direction: column; border-radius: 18px; background: #161616; overflow: hidden">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px">
+      <span style="width: 26px; height: 26px; border-radius: 7px; background: #1D3E89; flex-shrink: 0"></span>
+      <span style="display: flex; flex-direction: column; flex: 1; min-width: 0"><span style="font-size: 16px; font-weight: 650">London Waterloo</span><span style="font-size: 12px; color: rgba(255,255,255,0.7)">Calling at Woking</span></span>
+      <span style="font-size: 12px; color: #8F8F8F">as of 07:31</span>
+    </div>
+    <div style="margin: 0 10px; padding: 8px 10px; border-radius: 10px; background: rgba(255,200,25,0.12); color: #FFC819; font-size: 12px; line-height: 1.35">Disruption between Woking and Guildford until 10:00. Trains may be cancelled.</div>
+    <div style="margin: 10px; padding: 10px 12px; border-radius: 12px; background: #111111; display: grid; grid-template-columns: 44px minmax(0, 1fr) 26px 78px; gap: 8px 8px; align-items: baseline; font-size: 14px; color: #FFC819">
+      <span style="font-size: 10px; color: #8F8F8F">TIME</span><span style="font-size: 10px; color: #8F8F8F">TO</span><span style="font-size: 10px; color: #8F8F8F">PLAT</span><span style="font-size: 10px; color: #8F8F8F; text-align: right">STATUS</span>
+      <span>07:42</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Portsmouth Hbr</span><span>3</span><span style="text-align: right">On time</span>
+      <span>07:50</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Guildford</span><span style="color: #8F8F8F">-</span><span style="text-align: right; color: #FF8A65">Exp 07:58</span>
+      <span style="text-decoration: line-through; color: #B88F1A">07:53</span><span style="text-decoration: line-through; color: #B88F1A; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Basingstoke</span><span style="color: #B88F1A">12</span><span style="text-align: right; color: #FF6B6B; font-weight: 600">Cancelled</span>
+      <span>08:05</span><span style="display: flex; align-items: center; gap: 6px; min-width: 0"><span style="font-size: 10px; font-weight: 700; color: #000; background: #FFC819; border-radius: 4px; padding: 1px 4px">BUS</span><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Woking</span></span><span style="color: #8F8F8F">-</span><span style="text-align: right">On time</span>
+    </div>
+  </section>
+
+  <section style="display: flex; flex-direction: column; border-radius: 18px; background: #161616; overflow: hidden">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px">
+      <span style="width: 26px; height: 26px; border-radius: 7px; background: #1D3E89; flex-shrink: 0"></span>
+      <span style="display: flex; flex-direction: column; flex: 1; min-width: 0"><span style="font-size: 16px; font-weight: 650">London Paddington</span><span style="font-size: 12px; color: rgba(255,255,255,0.7)">Calling at Reading</span></span>
+      <span style="font-size: 12px; color: #8F8F8F">as of 07:31</span>
+    </div>
+    <div style="margin: 0 10px 10px; padding: 10px 12px; border-radius: 12px; background: #111111; display: grid; grid-template-columns: 44px minmax(0, 1fr) 26px 78px; gap: 8px 8px; align-items: baseline; font-size: 14px; color: #FFC819">
+      <span>07:45</span><span style="display: flex; flex-direction: column; min-width: 0"><span>Reading</span><span style="font-size: 11px; color: rgba(255,200,25,0.7)">GWR · fast</span></span><span>9</span><span style="text-align: right">On time</span>
+      <span>07:48</span><span style="display: flex; flex-direction: column; min-width: 0"><span>Reading</span><span style="display: flex"><span style="font-size: 10px; color: #fff; background: #6950A1; border-radius: 4px; padding: 1px 5px">Elizabeth line</span></span></span><span>A</span><span style="text-align: right">On time</span>
+      <span>07:57</span><span style="display: flex; flex-direction: column; min-width: 0"><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">Bristol Temple Meads</span><span style="font-size: 11px; color: rgba(255,200,25,0.7)">GWR · 10 coaches</span></span><span style="color: #8F8F8F">-</span><span style="text-align: right; color: #FF8A65">Delayed</span>
+    </div>
+  </section>
+
+  <div style="margin-top: auto; padding: 12px 14px; border-radius: 14px; border: 1px dashed rgba(255,255,255,0.25); font-size: 12px; line-height: 1.5; color: rgba(255,255,255,0.7)">One list in time order, never split by platform. Platforms fill in when announced. "Delayed" with no time keeps its place. A late train stays until the feed says it has gone. When data is over 5 minutes old, "On time" becomes the scheduled time only.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

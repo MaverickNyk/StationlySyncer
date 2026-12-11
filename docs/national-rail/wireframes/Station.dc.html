@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Find a station</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#FFC819}a:hover{color:#ffe07a}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0A0A0A; color: #FFFFFF; font-family: -apple-system, system-ui, 'Segoe UI', sans-serif; padding: 56px 20px 24px; display: flex; flex-direction: column; gap: 16px">
+  <div style="display: flex; align-items: center; gap: 12px">
+    <button aria-label="Back" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid rgba(255,255,255,0.12); background: #161616; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg></button>
+    <span style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #8F8F8F; letter-spacing: 0.08em; text-transform: uppercase"><span style="width: 18px; height: 18px; border-radius: 5px; background: #1D3E89"></span>National Rail · Step 2 of 3</span>
+  </div>
+  <h1 style="margin: 0; font-size: 28px; font-weight: 700">Find a station</h1>
+  <label style="display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 14px; border-radius: 14px; background: #161616; border: 1px solid rgba(255,255,255,0.35)">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8F8F8F" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+    <input value="pad" aria-label="Station name or code" style="flex: 1; background: transparent; border: 0; color: #fff; font-size: 16px; outline: none">
+  </label>
+  <span style="font-size: 12px; color: #8F8F8F">Search by name or the 3-letter code, like WAT or PAD</span>
+
+  <div style="display: flex; flex-direction: column; border-radius: 16px; background: #161616; overflow: hidden">
+    <button style="display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; background: transparent; border: 0; border-bottom: 1px solid rgba(255,255,255,0.08); color: #fff; text-align: left">
+      <span style="display: flex; align-items: baseline; gap: 8px; width: 100%"><span style="font-size: 17px; font-weight: 600; flex: 1">London Paddington</span><span style="font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: rgba(255,255,255,0.7)">PAD</span></span>
+      <span style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center"><span style="font-size: 12px; color: #8F8F8F">Also here:</span><span style="font-size: 12px; padding: 3px 8px; border-radius: 8px; background: rgba(105,80,161,0.3); color: #D6CBF2">Elizabeth line</span><span style="font-size: 12px; padding: 3px 8px; border-radius: 8px; background: rgba(220,36,31,0.25); color: #F6B9B6">Tube</span></span>
+    </button>
+    <button style="display: flex; align-items: baseline; gap: 8px; padding: 14px 16px; background: transparent; border: 0; color: #fff; text-align: left">
+      <span style="font-size: 17px; font-weight: 600; flex: 1">Paddock Wood</span><span style="font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: rgba(255,255,255,0.7)">PDW</span>
+    </button>
+  </div>
+
+  <span style="font-size: 12px; color: #8F8F8F; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 4px">If you search for a station only TfL serves</span>
+  <div style="display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 16px; background: #161616; border: 1px dashed rgba(255,255,255,0.25)">
+    <span style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 17px; font-weight: 600; flex: 1">Bond Street</span><span style="font-family: ui-monospace, Menlo, monospace; font-size: 13px; color: rgba(255,255,255,0.7)">BDS</span></span>
+    <span style="font-size: 14px; line-height: 1.4; color: rgba(255,255,255,0.7)">Only Elizabeth line trains call here. You will get better times from the Elizabeth line board.</span>
+    <a href="#" style="display: flex; align-items: center; justify-content: center; height: 44px; border-radius: 12px; background: #6950A1; color: #fff; font-size: 15px; font-weight: 600; text-decoration: none">Add as an Elizabeth line board</a>
+  </div>
+
+  <span style="font-size: 12px; color: #8F8F8F; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 4px">Recent</span>
+  <div style="display: flex; align-items: baseline; gap: 8px; padding: 0 4px; font-size: 15px; color: rgba(255,255,255,0.7)"><span style="flex: 1">London Waterloo</span><span style="font-family: ui-monospace, Menlo, monospace; font-size: 13px">WAT</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

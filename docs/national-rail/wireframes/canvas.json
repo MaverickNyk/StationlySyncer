@@ -1,0 +1,19 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-12-11T06:05:27Z"},"title":"National Rail Wireframes","launch":{"view":"canvas"},"pages":[],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":390,"h":844,"title":"1 · Pick a mode"},
+"Station.dc.html":{"x":470,"y":0,"w":390,"h":844,"title":"2 · Find a station"},
+"Destination.dc.html":{"x":940,"y":0,"w":390,"h":844,"title":"3 · Where are you going?"},
+"Board.dc.html":{"x":0,"y":1224,"w":390,"h":844,"title":"4 · The board"},
+"TrainDetail.dc.html":{"x":470,"y":1224,"w":390,"h":844,"title":"5 · Tap a train"},
+"Widget.dc.html":{"x":940,"y":1224,"w":820,"h":844,"title":"6 · Widgets"},
+"Overlap.dc.html":{"x":0,"y":2448,"w":1760,"h":1000,"title":"7 · Elizabeth line and Overground overlap"}
+},
+"order":["Main.dc.html","Station.dc.html","Destination.dc.html","Board.dc.html","TrainDetail.dc.html","Widget.dc.html","Overlap.dc.html"],
+"notes":{
+"t1":{"x":0,"y":-260,"text":"Adding a National Rail board","kind":"title1","maxW":1330},
+"t2":{"x":0,"y":964,"text":"Reading it: board, train, widget","kind":"title1","maxW":1760},
+"t3":{"x":0,"y":2188,"text":"Overlap with Elizabeth line and Overground","kind":"title1","maxW":1760},
+"n1":{"x":1420,"y":0,"w":300,"text":"Three steps, not four. Rail has no real 'line', so Line and Direction become one question: where are you going? The answer is a calling-at filter checked against each train's own stops.","fill":"orange"},
+"n2":{"x":1420,"y":420,"w":300,"text":"Saved board = station 9100WATRLMN + line national-rail + direction all + filter callsAt [WOK]. Same Board shape as Tube and bus, so cross-device sync needs nothing new.","fill":"blue"}
+},
+"designSystems":[]}
