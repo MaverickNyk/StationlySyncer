@@ -1,0 +1,22 @@
+name: Antigravity Review Learning
+
+on:
+  pull_request:
+    branches: [main]
+    types: [closed]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  learn:
+    if: github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository
+    uses: MaverickNyk/stationly-reviewer/.github/workflows/learn.yml@main
+    with:
+      pr_number: ${{ github.event.pull_request.number }}
+      base_sha: ${{ github.event.pull_request.base.sha }}
+      head_sha: ${{ github.event.pull_request.head.sha }}
+    secrets:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      REVIEWER_MEMORY_TOKEN: ${{ secrets.REVIEWER_MEMORY_TOKEN }}
