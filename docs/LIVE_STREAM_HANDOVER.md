@@ -85,6 +85,20 @@ Mirrors `FcmService`'s shape deliberately, including **upsert/debounce semantics
 
 **`.clone()` the `WebClient.Builder`.** `WebClientConfig` exposes a **singleton** builder bean (not the auto-configured prototype one). Calling `.defaultHeader(...)` on it directly would mutate the shared bean and leak the ingest secret onto every TfL API call made by `TflApiClient`.
 
+**The ingest has its own connection pool (2026-12-22).** `LiveStreamPublisher`
+sends to the backend through a Reactor Netty pool named `live-stream-ingest`
+that retires idle connections after 4 s (`INGEST_MAX_IDLE`). Node closes an
+idle keep-alive socket after 5 s; the shared pool kept connections for ever, so
+a batch sent at the moment Node closed one failed with "Connection prematurely
+closed BEFORE response" (8 to 15 dropped batches a day on staging). Keep the
+idle limit under the backend's `keepAliveTimeout`, and keep it on this pool
+only: the TfL calls on the shared builder are not affected.
+
+**The backend's reply carries `rail`.** Every batch's reply says whether the
+backend takes National Rail boards (`"rail": true|false`); `heardRail` passes it
+to `nationalrail/live/RailSwitch`. While the answer is "no" or not heard yet,
+the switch asks again with an empty batch, which touches no board.
+
 ---
 
 ## Naming

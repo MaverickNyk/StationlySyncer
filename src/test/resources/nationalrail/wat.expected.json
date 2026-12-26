@@ -1,0 +1,279 @@
+{
+  "id": "9100WATRLMN",
+  "name": "London Waterloo",
+  "lut": "2026-12-12T23:31:05Z",
+  "lines": {
+    "national-rail": {
+      "id": "national-rail",
+      "name": "National Rail",
+      "dirs": {
+        "all": {
+          "preds": [
+            {
+              "destId": "9100PHBR",
+              "displayName": "Portsmouth Harbour",
+              "platform": "3",
+              "eta": "2026-12-12T23:42:00Z",
+              "std": "2026-12-12T23:42:00Z",
+              "status": "ON_TIME",
+              "operator": "South Western Railway",
+              "operatorCode": "SW",
+              "coaches": 10,
+              "callsAt": [
+                "9100WOKING",
+                "9100GUILDFD",
+                "9100PHBR"
+              ],
+              "stops": [
+                {
+                  "name": "Woking",
+                  "id": "9100WOKING",
+                  "st": "00:07",
+                  "et": "On time"
+                },
+                {
+                  "name": "Guildford",
+                  "id": "9100GUILDFD",
+                  "st": "00:18",
+                  "et": "On time"
+                },
+                {
+                  "name": "Portsmouth Harbour",
+                  "id": "9100PHBR",
+                  "st": "01:17",
+                  "et": "On time"
+                }
+              ],
+              "serviceId": "SVC-WAT-1"
+            },
+            {
+              "destId": "9100GUILDFD",
+              "displayName": "Guildford via Cobham",
+              "platform": "",
+              "eta": "2026-12-12T23:58:00Z",
+              "std": "2026-12-12T23:50:00Z",
+              "status": "EXPECTED",
+              "expected": "2026-12-12T23:58:00Z",
+              "reason": "This train has been delayed by a signalling problem at Surbiton",
+              "operator": "South Western Railway",
+              "operatorCode": "SW",
+              "coaches": 8,
+              "callsAt": [
+                "9100CLPHMJ1",
+                "9100SURBITN",
+                "9100GUILDFD"
+              ],
+              "stops": [
+                {
+                  "name": "Clapham Junction",
+                  "id": "9100CLPHMJ1",
+                  "st": "23:57",
+                  "et": "00:05"
+                },
+                {
+                  "name": "Surbiton",
+                  "id": "9100SURBITN",
+                  "st": "00:12",
+                  "et": "00:19"
+                },
+                {
+                  "name": "Guildford",
+                  "id": "9100GUILDFD",
+                  "st": "00:45",
+                  "et": "00:51"
+                }
+              ],
+              "serviceId": "SVC-WAT-2"
+            },
+            {
+              "destId": "9100BSNGSTK",
+              "displayName": "Basingstoke",
+              "platform": "12",
+              "eta": "2026-12-12T23:53:00Z",
+              "std": "2026-12-12T23:53:00Z",
+              "status": "CANCELLED",
+              "reason": "This train has been cancelled because of a shortage of train crew",
+              "operator": "South Western Railway",
+              "operatorCode": "SW",
+              "callsAt": [
+                "9100WOKING",
+                "9100BSNGSTK"
+              ],
+              "stops": [
+                {
+                  "name": "Woking",
+                  "id": "9100WOKING",
+                  "st": "00:18",
+                  "et": "Cancelled",
+                  "cancelled": true
+                },
+                {
+                  "name": "Basingstoke",
+                  "id": "9100BSNGSTK",
+                  "st": "00:40",
+                  "et": "Cancelled",
+                  "cancelled": true
+                }
+              ],
+              "serviceId": "SVC-WAT-3"
+            },
+            {
+              "destId": "9100WATRLMN",
+              "displayName": "London Waterloo via Hounslow",
+              "platform": "7",
+              "eta": "2026-12-12T23:55:00Z",
+              "std": "2026-12-12T23:55:00Z",
+              "status": "DELAYED",
+              "operator": "South Western Railway",
+              "operatorCode": "SW",
+              "callsAt": [
+                "9100VAUXHLM",
+                "9100HOUNSLW"
+              ],
+              "stops": [
+                {
+                  "name": "Vauxhall",
+                  "id": "9100VAUXHLM",
+                  "st": "23:58",
+                  "et": "Delayed"
+                },
+                {
+                  "name": "Hounslow",
+                  "id": "9100HOUNSLW",
+                  "st": "00:30",
+                  "et": "Delayed"
+                },
+                {
+                  "name": "London Waterloo",
+                  "id": "9100WATRLMN",
+                  "st": "01:05",
+                  "et": "Delayed"
+                }
+              ],
+              "circular": true,
+              "serviceId": "SVC-WAT-4"
+            },
+            {
+              "destId": "9100RDNG4AB",
+              "displayName": "Reading",
+              "platform": "15",
+              "eta": "2026-12-13T00:02:00Z",
+              "std": "2026-12-13T00:02:00Z",
+              "status": "NO_REPORT",
+              "operator": "South Western Railway",
+              "operatorCode": "SW",
+              "callsAt": [
+                "9100RDNG4AB"
+              ],
+              "stops": [
+                {
+                  "name": "Unknown Halt",
+                  "st": "00:20",
+                  "et": "No report"
+                },
+                {
+                  "name": "Reading",
+                  "id": "9100RDNG4AB",
+                  "st": "01:10",
+                  "et": "No report"
+                }
+              ],
+              "serviceId": "SVC-WAT-5"
+            },
+            {
+              "destId": "9100WOKING",
+              "displayName": "Woking",
+              "platform": "",
+              "eta": "2026-12-13T00:05:00Z",
+              "std": "2026-12-13T00:05:00Z",
+              "status": "ON_TIME",
+              "operator": "South Western Railway",
+              "operatorCode": "SW",
+              "serviceType": "bus",
+              "callsAt": [
+                "9100WOKING"
+              ],
+              "stops": [
+                {
+                  "name": "Woking",
+                  "id": "9100WOKING",
+                  "st": "01:10",
+                  "et": "On time"
+                }
+              ],
+              "serviceId": "SVC-WAT-BUS-1"
+            },
+            {
+              "destId": "9100PHBR",
+              "displayName": "Portsmouth Harbour & Southampton Central",
+              "platform": "9",
+              "eta": "2026-12-13T00:14:00Z",
+              "std": "2026-12-13T00:10:00Z",
+              "status": "EXPECTED",
+              "expected": "2026-12-13T00:14:00Z",
+              "uncertain": true,
+              "operator": "South Western Railway",
+              "operatorCode": "SW",
+              "coaches": 12,
+              "callsAt": [
+                "9100WOKING",
+                "9100GUILDFD",
+                "9100PHBR",
+                "9100BSNGSTK",
+                "9100SOTON"
+              ],
+              "stops": [
+                {
+                  "name": "Woking",
+                  "id": "9100WOKING",
+                  "st": "00:35",
+                  "et": "00:39"
+                },
+                {
+                  "name": "Guildford",
+                  "id": "9100GUILDFD",
+                  "st": "00:46",
+                  "et": "00:50"
+                },
+                {
+                  "name": "Portsmouth Harbour",
+                  "id": "9100PHBR",
+                  "st": "01:45",
+                  "et": "01:49"
+                },
+                {
+                  "name": "Basingstoke",
+                  "id": "9100BSNGSTK",
+                  "st": "00:58",
+                  "et": "01:02"
+                },
+                {
+                  "name": "Southampton Central",
+                  "id": "9100SOTON",
+                  "st": "01:30",
+                  "et": "01:34"
+                }
+              ],
+              "destinations": [
+                {
+                  "id": "9100PHBR",
+                  "name": "Portsmouth Harbour"
+                },
+                {
+                  "id": "9100SOTON",
+                  "name": "Southampton Central"
+                }
+              ],
+              "serviceId": "SVC-WAT-6"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "messages": [
+    {
+      "text": "Disruption between Woking and Guildford until 10:00."
+    }
+  ]
+}

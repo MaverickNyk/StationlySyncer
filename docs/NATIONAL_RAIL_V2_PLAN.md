@@ -6,7 +6,7 @@
 | **Status** | Research and plan only. No v2 code written. Nothing in production. Staging still has the July test data (`modes/national-rail`, `lines/national-rail`, 9 station docs) |
 | **Branches** | `dev_national_rail_integration` in `stationly-backend` and `StationlySyncer`, both rebased onto `main` on 2026-12-11. This file is identical in both repos |
 | **Supersedes** | The delivery and selection parts of `stationly-backend/docs/NATIONAL_RAIL_HANDOVER.md` (2026-07-25) and `StationlySyncer/docs/NATIONAL_RAIL_DARWIN_HANDOVER.md` (2026-07-25). Their data research (station list, identifiers, Darwin file facts, measurements) still stands |
-| **Wireframes** | Canvas: <https://claude.ai/artifact/MWn6tTdP42ge4yvzG9QB4w> (private to the owner). Source files: `docs/national-rail/wireframes/` in both repos |
+| **Wireframes** | Canvas: <https://claude.ai/artifact/MWn6tTdP42ge4yvzG9QB4w> (private to the owner). Source files: `docs/national-rail/wireframes/` in stationly-backend (removed from the Syncer 2026-12-26) |
 
 Reviews the July work against the current app, backend and Syncer, and says what to
 keep, what to drop and what is missing.

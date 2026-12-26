@@ -1,0 +1,42 @@
+{
+  "generatedAt": "2026-12-12T07:31:00+00:00",
+  "locationName": "London Paddington",
+  "crs": "PAD",
+  "platformAvailable": false,
+  "areServicesAvailable": true,
+  "nrccMessages": [
+    { "Value": "Trains to <a href=\"https://www.nationalrail.co.uk/\">Heathrow</a> may be delayed.<p>Check before you travel.</p>" }
+  ],
+  "trainServices": [
+    {
+      "std": "07:45", "etd": "On time",
+      "operator": "Great Western Railway", "operatorCode": "GW",
+      "serviceType": "train", "length": 9, "serviceID": "SVC-PAD-1",
+      "destination": [{ "locationName": "Reading", "crs": "RDG" }],
+      "subsequentCallingPoints": [{ "callingPoint": [
+        { "locationName": "Reading", "crs": "RDG", "st": "08:10", "et": "On time" }
+      ]}]
+    },
+    {
+      "std": "07:48", "etd": "On time",
+      "operator": "Elizabeth line", "operatorCode": "XR",
+      "serviceType": "train", "length": 9, "serviceID": "SVC-PAD-2",
+      "destination": [{ "locationName": "Reading", "crs": "RDG" }],
+      "subsequentCallingPoints": [{ "callingPoint": [
+        { "locationName": "Ealing Broadway", "crs": "EAL", "st": "07:56", "et": "On time" },
+        { "locationName": "Slough", "crs": "SLO", "st": "08:20", "et": "On time" },
+        { "locationName": "Reading", "crs": "RDG", "st": "08:48", "et": "On time" }
+      ]}]
+    },
+    {
+      "std": "07:57", "etd": "Delayed",
+      "operator": "Great Western Railway", "operatorCode": "GW",
+      "serviceType": "train", "length": 10, "serviceID": "SVC-PAD-3",
+      "destination": [{ "locationName": "Bristol Temple Meads", "crs": "BRI" }],
+      "subsequentCallingPoints": [{ "callingPoint": [
+        { "locationName": "Reading", "crs": "RDG", "st": "08:22", "et": "Delayed" },
+        { "locationName": "Bristol Temple Meads", "crs": "BRI", "st": "09:35", "et": "Delayed" }
+      ]}]
+    }
+  ]
+}

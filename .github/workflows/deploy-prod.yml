@@ -29,6 +29,10 @@ jobs:
           TFL_APP_KEY: ${{ secrets.TFL_APP_KEY }}
           FIRESTORE_PROJECT_ID: ${{ secrets.FIRESTORE_PROJECT_ID }}
           LIVESTREAM_INGEST_SECRET: ${{ secrets.LIVESTREAM_INGEST_SECRET }}
+          # National Rail live boards (nationalrail/live/README.md). Absent
+          # secrets are empty and skipped, so rail stays off (the default).
+          NATIONALRAIL_LIVE_ENABLED: ${{ secrets.NATIONALRAIL_LIVE_ENABLED }}
+          NATIONALRAIL_LIVE_API_KEY: ${{ secrets.NATIONALRAIL_LIVE_API_KEY }}
         run: |
           cp src/main/resources/application.properties /tmp/application.properties
           

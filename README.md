@@ -21,6 +21,7 @@
 - [⚡ Intelligent Change Detection (ICD)](#-intelligent-change-detection-icd)
 - [📊 Impact Analysis](#-impact-analysis)
 - [✨ Key Components](#-key-components)
+- [🚆 National Rail](#-national-rail)
 - [🛠 Tech Stack](#-tech-stack)
 - [🚀 Setup & Deployment](#-setup--deployment)
 
@@ -98,6 +99,27 @@ Real-time monitoring from production logs shows a massive optimization compared 
 | **`ChangeDetectionService`** | The decision engine. Manages state caches and ICD logic. |
 | **`FcmService`** | High-performance Firebase adapter using Java Virtual Threads. |
 | **`DataTransformationService`** | Normalizes complex TfL responses into mobile-optimized JSON. |
+| **`NationalRailLivePoller`** | National Rail boards for saved rail stations, through the same FCM and live-stream pipeline (off unless switched on). |
+
+---
+
+## 🚆 National Rail
+
+Live departure boards for saved National Rail stations (ids `9100…`), fetched
+from National Rail's live departures service (LDBWS, Rail Data Marketplace) and
+published like TfL boards: FCM to `Station_<id>`, then the live stream to the
+backend. Each station has its own check schedule (2 minutes, backing off to 10,
+30 with no trains), the hourly call ceiling is 3,500, and the backend's
+`nationalRail.enabled` flag stops every call within a cycle.
+
+**Off by default** (`nationalrail.live.enabled=false`); on only on staging.
+
+| Read | For |
+|---|---|
+| `src/main/java/com/stationly/backend/nationalrail/README.md` | The package, and the parked Push Port design (removed 2026-12-26, in git at `1b8b349`) |
+| `src/main/java/com/stationly/backend/nationalrail/live/README.md` | Every file, every setting, the check schedule, what goes out, the traps |
+| `src/main/java/com/stationly/backend/nationalrail/ldbws/README.md` | The board's shape and the transform (twin of the backend's) |
+| `docs/national-rail/README.md` | Where the plan, contract, operations and handover live (stationly-backend) |
 
 ---
 

@@ -1,104 +1,70 @@
-# National Rail (Darwin) module
+# `nationalrail/`: National Rail in the Syncer
 
-> **2026-12-11: read `docs/NATIONAL_RAIL_V2_PLAN.md` (repo root) first.** It is the plan of record and
-> supersedes this document's delivery, selection and station-model design (National Rail
-> gets its own `railStations` collection, a separate provider behind the shared board and
-> delivery pipeline, LDBWS polling before the Push Port mirror). The data research here
-> (station list, identifiers, Darwin facts, measurements) still stands.
+Whole picture across every repo: stationly-backend
+`docs/national-rail/HANDOVER.md`. Plan of record: `docs/NATIONAL_RAIL_V2_PLAN.md`.
 
-> For this module specifically: the live path must publish through the existing change
-> detection, `FcmService` and `LiveStreamPublisher`, not its own notifier; the first data
-> source is LDBWS polling of subscribed `9100…` stations. The SQLite mirror is phase 2.
+## What is here (2026-12-26)
 
-Self-contained package (`com.stationly.backend.nationalrail`) adding National
-Rail departures alongside the TfL feed. Gated by `nationalrail.enabled` (default
-**off**). Own SQLite mirror, no shared DB — dark-launchable independently.
+| Folder | What | README |
+|---|---|---|
+| `live/` | Polls National Rail's live departures (LDBWS) for saved stations, each on its own schedule (every 2 min, backing off to 10, 30 with no trains), and publishes through the TfL pipeline (change detection, `FcmService`, `LiveStreamPublisher`). Running on staging. | `live/README.md` |
+| `ldbws/` | The LDBWS board's shape and the transform into our board payload (twin of the backend's, both checked against the same golden files). | `ldbws/README.md` |
 
-## How it works — a local Darwin mirror
+Off unless `nationalrail.live.enabled=true`, and stopped while the backend's
+`nationalRail.enabled` flag is off (`live/RailSwitch`).
 
-The app is a **pure renderer**: it subscribes to `Station_<naptanId>` and draws
-whatever `FcmPayload` board arrives there — it can't tell TfL from National Rail
-and cannot change. So this module produces the **same board payload** the TfL
-path does (`StationPredictions`, Jackson-serialised → `FcmPayload`) and pushes it
-through the **same `FcmService`**.
+## Push Port: parked, code removed (2026-12-26)
 
-Boards are computed from a **SQL mirror of Darwin**, not per-request API calls:
+**What it was.** In July 2026 this package also held a local Darwin mirror (36
+files in `client/`, `config/`, `dto/`, `model/`, `policy/`, `repository/`,
+`scheduler/`, `service/`, `util/`, about 2,370 lines, behind
+`nationalrail.enabled`, never switched on). Design: load Darwin's daily
+timetable into a SQLite mirror at 03:00, apply the Push Port's live changes
+(Kafka, JSON, Darwin v17) to it all day, and compute every station's board
+locally with a SQL query, so the cost would not grow with the number of
+stations watched.
 
-```
-03:00 daily   Timetable file ──► SQL baseline (every service, every station, today)
-all day       Push Port TS/SC deltas ──► mutate the matching SQL rows (rid-keyed)
-read/push     board = SQL query "next N departures at CRS from now"  (NO external call)
-```
+**Why it was removed** (owner, 2026-12-26: "delete it for now but document
+it"). It was never finished and nothing ran it: its four National Rail
+connections (timetable file, Push Port, reference data, LDBWS) were stubs, it
+had a known bug (below), and it no longer matched the pipeline the live path
+uses. Kept, it was code to read and maintain that could be mistaken for
+something live. Also removed with it: its settings (`nationalrail.enabled`,
+`nationalrail.sqlite.*`, `.timetable.*`, `.reference.*`, `.board.*`,
+`.debounce.*`, `.heartbeat.*`, `darwin.*`), the `spring-kafka` dependency it
+alone needed, and the unused `Station.crs` field it added. `pom.xml` and
+`Station.java` are now as on `main`.
 
-- **Baseline (`NationalRailTimetableService`):** ingest Darwin's daily rid-keyed
-  timetable file into `nr_service` + `nr_calling_point` (times → epoch ms, day
-  rollover handled, TIPLOC→CRS resolved, non-station timing points dropped).
-- **Deltas (`NationalRailDeltaApplier`):** Push Port `<TS>` (timing/platform/cancel)
-  and `<schedule>` (whole-service cancel / re-plan) mutate rows by `rid`+`tiploc`.
-  Applied **covered-only** so the national firehose's write load stays proportional
-  to what we serve. Reports impacted covered stations.
-- **Board (`NationalRailBoardEngine`):** a pure SQL query → `StationPredictions`.
-  Because it's local, the heartbeat can run it for every covered station for free.
+**Why polling was chosen first** (`docs/NATIONAL_RAIL_V2_PLAN.md` §4, owner
+decision 2026-12-11). LDBWS gives the finished board the station screens show;
+the Push Port gives raw train events, so we would build boards ourselves
+(daily timetable, splits and joins, circular services, platform rules,
+replacement buses, formations), weeks of work with the risk of a board that
+disagrees with the station's. Polling was a small job and is enough at first.
 
-Two triggers push a rebuilt board (via `NationalRailStationRefreshService` →
-content-diff → `FcmService`):
-- **Push Port drift** → debounced rebuild of just the impacted covered stations (real-time).
-- **Heartbeat** (default 15 min, pure SQL) → every covered station, so quiet
-  boards age out departed trains and pull in newly-horizon services.
+**When to build it.** When saved rail stations approach 150 to 200: at the
+current schedule a station costs about 20 to 25 calls an hour in the day, and
+the licence allows 5,000 an hour for everything (backend
+`docs/national-rail/OPERATIONS.md`, "Quota"), or sooner if per-train alerts are
+wanted. It needs the owner's Push Port subscription on the Rail Data
+Marketplace.
 
-## Why a mirror (not per-request LDBWS)
+**Where to find it.** Commit `1b8b349` on this branch ("feat(national-rail):
+Darwin mirror module"): `git show 1b8b349 --stat`, and its README with the full
+design (`git show 1b8b349:src/main/java/com/stationly/backend/nationalrail/README.md`).
+Research and measurements: `docs/NATIONAL_RAIL_DARWIN_HANDOVER.md` (kept).
 
-Near-zero external calls on the read/heartbeat path, and it scales to any number
-of stations. National Rail is the **most drift-heavy mode** (platform
-confirmations alone fire a change per service, plus delays/cancellations) — the
-mirror + delta merge is what surfaces that live. OpenLDBWS is kept only as a
-**v2 reconciliation / re-anchor** tool, not on the hot path.
-
-## Identifier chain
-
-`TIPLOC (Push Port) → CRS (timetable/board) → naptanId (the app)`, in
-`NationalRailStationMappingService`. TIPLOC→CRS + station names from Darwin
-**reference data**; CRS→naptan is derivation-first (`9100`+CRS) with an override
-index for TfL `910G…` hubs from `Station.crs`.
-
-## Layers
-
-| Package     | Role |
-|-------------|------|
-| `client`    | Darwin wire — Timetable file, Real Time (Kafka), Reference data, LDBWS (v2). **Stubs today.** |
-| `dto`       | Vendor frames in (`DarwinScheduleService`, `DarwinTrainStatusFrame`, `DarwinScheduleChangeFrame`, `DarwinLocationRef`); board-query row out. |
-| `model`     | SQL row types (`NationalRailServiceRow`, `NationalRailCallingPointRow`, record). |
-| `repository`| The SQLite mirror: baseline replace, delta apply, board query, retention. |
-| `policy`    | `NationalRailBoardKeys` — the backend-coupled lineId/direction keys. |
-| `service`   | timetable ingest, delta applier, board engine, mapping, coverage, change detector, debouncer, refresh, push, listener. |
-| `scheduler` | 03:00 timetable load, 02:45 reference refresh, heartbeat sweep. |
-| `util`      | FCM topic, UK time + HH:mm↔epoch↔ISO. |
-
-## ⚠️ Backend-coupled keys (the empty-board trap)
-
-The app matches `payload.lines[selection.line]` and `dirs[selection.direction]`;
-a key the user's stored selection doesn't match renders an **empty board**.
-`NationalRailBoardKeys` MUST reproduce exactly the lineId + direction the backend
-assigns an NR station. Defaults are placeholders (single `national-rail` line +
-`outbound` direction) — finalise against backend NR modeling before go-live.
-
-## Stubs to implement (need credentials + protocol code)
-
-| Stub | Protocol |
-|------|----------|
-| `DarwinTimetableFeedClient` | fetch + gunzip + parse the daily rid-keyed timetable → `DarwinScheduleService`. |
-| `DarwinPushPortClient` | **Kafka** consumer (spring-kafka, SASL) → parse Darwin v17 **JSON** → `<TS>`/`<schedule>` frames. (RDM = Kafka/JSON, not STOMP/XML.) |
-| `DarwinReferenceDataClient` | fetch/parse TIPLOC↔CRS + station names. |
-| `DarwinLdbwsClient` | (v2) SOAP re-anchor/reconciliation — not on the v1 hot path. |
-
-## Pre-work in other repos
-
-- **stationly-backend:** `DarwinPredictionSource` (cold-open board) — could read
-  this same mirror via an internal endpoint, or call LDBWS itself. Placeholder in
-  `PredictionSourceFactory`.
-- **TfL station sync:** populate `Station.crs` + add `national-rail` mode (else
-  coverage + CRS overrides are empty).
-- Finalise `NationalRailBoardKeys` against the backend line/direction model.
-
-See `docs/NATIONAL_RAIL_DARWIN_HANDOVER.md` for the full handover + Darwin
-registration.
+**What is worth reusing, and what is not.**
+- Worth a look: the SQLite mirror's tables and board query
+  (`NationalRailScheduleRepositoryImpl`), the timetable loader's day rollover
+  (`NationalRailTimetableServiceImpl`), the debounced per-station rebuild
+  (`NationalRailRefreshDebouncer`), the TIPLOC to CRS mapping.
+- Redo: delivery. It had its own push notifier; it must publish through the
+  live path's `RailFanOut` (FCM, then the live stream) and the board payload of
+  `ldbws/RailStationPayload`, so the apps cannot tell the two sources apart.
+- **Known bug, fix if reused** (Syncer code review, 2026-12-22): the delta
+  applier turned every call time into a timestamp on the service's start date,
+  so on a service that started the day before, a call after midnight landed 24
+  hours early and dropped off the board; the board query also asked only
+  today's service date. Fix: the loader's day rollover in the delta paths, and
+  query today and yesterday by effective time.

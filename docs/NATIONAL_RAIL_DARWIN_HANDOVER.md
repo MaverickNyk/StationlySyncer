@@ -1,5 +1,10 @@
 # National Rail (Darwin) — Syncer Integration Handover
 
+> **2026-12-26: the code this describes was removed from the branch** (owner: "delete it
+> for now but document it"). It is in git at commit `1b8b349`. Why, when to build the
+> Push Port, and what is worth reusing: `src/main/java/com/stationly/backend/nationalrail/README.md`,
+> "Push Port: parked". The research below still stands.
+
 > **2026-12-11: read `docs/NATIONAL_RAIL_V2_PLAN.md` first.** It is the plan of record and
 > supersedes this document's delivery, selection and station-model design (National Rail
 > gets its own `railStations` collection, a separate provider behind the shared board and

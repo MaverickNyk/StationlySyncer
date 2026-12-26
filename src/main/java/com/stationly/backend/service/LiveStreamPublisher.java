@@ -3,7 +3,10 @@ package com.stationly.backend.service;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.web.reactive.function.client.WebClient;
+import reactor.netty.http.client.HttpClient;
+import reactor.netty.resources.ConnectionProvider;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -79,6 +82,19 @@ public class LiveStreamPublisher {
 
     private final WebClient.Builder webClientBuilder;
     private WebClient webClient;
+    private ConnectionProvider ingestPool;
+
+    /**
+     * How long a connection to the backend may sit idle before it is retired.
+     * Node closes an idle keep-alive socket after 5 s (`http.Server`
+     * `keepAliveTimeout`, left at its default by the backend), and Reactor
+     * Netty's shared pool keeps idle connections for ever: a batch sent on a
+     * connection at the moment Node closes it failed with "Connection
+     * prematurely closed BEFORE response" (8 to 15 dropped batches a day on
+     * staging, measured 2026-12-18 to 22). Retiring them at 4 s means the
+     * Syncer never picks one the backend is about to close. Still no retries.
+     */
+    static final Duration INGEST_MAX_IDLE = Duration.ofSeconds(4);
 
     private final Thread pacerThread;
     private volatile boolean running = true;
@@ -118,13 +134,24 @@ public class LiveStreamPublisher {
         // .clone() is REQUIRED: WebClientConfig exposes a single shared
         // WebClient.Builder bean, so mutating it with defaultHeader would leak
         // our ingest secret onto every TfL API call made by TflApiClient.
+        // Its own pool, so the idle limit applies to the backend only, not to
+        // the TfL calls on the shared builder.
+        this.ingestPool = ConnectionProvider.builder("live-stream-ingest")
+                .maxIdleTime(INGEST_MAX_IDLE)
+                .evictInBackground(Duration.ofSeconds(2))
+                .build();
         this.webClient = webClientBuilder.clone()
+                .clientConnector(new ReactorClientHttpConnector(HttpClient.create(ingestPool)))
                 .baseUrl(backendUrl)
                 .defaultHeader("X-Internal-Secret", sharedSecret)
                 .build();
 
         active = true;
         pacerThread.start();
+        // While the backend's rail answer is "no" or not heard yet, RailSwitch
+        // asks with an empty batch: the reply carries `rail` like any other,
+        // and an empty batch touches no board (Syncer code review, 2026-12-22).
+        if (railSwitch != null) railSwitch.askWith(() -> post("/internal/station-updates", Map.of(), "rail ask"));
         log.info("🔌 Live-stream publisher started (target: {})", backendUrl);
     }
 
@@ -136,6 +163,7 @@ public class LiveStreamPublisher {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+        if (ingestPool != null) ingestPool.dispose();
     }
 
     /**
@@ -237,6 +265,19 @@ public class LiveStreamPublisher {
         return batch;
     }
 
+    /** The rail master switch, told what the backend says of its own (RailSwitch). Absent in tests. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.stationly.backend.nationalrail.live.RailSwitch railSwitch;
+
+    private static final java.util.regex.Pattern RAIL_REPLY = java.util.regex.Pattern.compile("\"rail\"\\s*:\\s*(true|false)");
+
+    /** {@code rail} in the backend's reply to a batch of boards, when it says. */
+    private void heardRail(String reply) {
+        if (railSwitch == null || reply == null) return;
+        java.util.regex.Matcher m = RAIL_REPLY.matcher(reply);
+        if (m.find()) railSwitch.backendSaid(Boolean.parseBoolean(m.group(1)), System.currentTimeMillis());
+    }
+
     private void post(String uri, Map<String, Object> batch, String label) {
         int count = batch.size();
         webClient.post()
@@ -255,7 +296,10 @@ public class LiveStreamPublisher {
                 // fallback fires. Still not worth a retry queue — the fallback
                 // exists precisely to bound that.
                 .subscribe(
-                        ok -> log.debug("✅ [WS] Delivered {} {}", count, label),
+                        ok -> {
+                            log.debug("✅ [WS] Delivered {} {}", count, label);
+                            heardRail(ok);
+                        },
                         err -> log.warn("⚠️ [WS] Dispatch failed for {} {}: {}", count, label, err.getMessage())
                 );
     }
