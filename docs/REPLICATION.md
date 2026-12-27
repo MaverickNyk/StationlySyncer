@@ -13,10 +13,17 @@ The syncer is the TfL ingestion engine. It:
   → **change-detects** → writes **only changed** statuses to Firestore +
   publishes FCM;
 - maintains a local SQLite replica of `stations` and `lineStatuses`, and a
-  durable mirror of `metadata/subscribed_stations`.
+  durable mirror of `metadata/subscribed_stations`;
+- polls National Rail for saved rail stations (`9100…` ids on the same
+  `subscribed_stations` list), when `nationalrail.live.enabled` is on
+  (`nationalrail/live/README.md`). No Firestore reads or writes for boards.
 
 It replicates **only**: `stations`, `lineStatuses`, and
 `metadata/subscribed_stations`. (Backend replicates the full reference set.)
+It also **listens** to one more document, `app_config/feature_flags`
+(2026-12-22), held in memory only, never mirrored: `nationalrail/live/RailSwitch`
+reads the `nationalRail.enabled` master switch from it. One small document, one
+read per change.
 
 ## Watermark = epoch millis (integer), read **leniently**
 

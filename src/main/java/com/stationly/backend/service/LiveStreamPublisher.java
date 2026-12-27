@@ -3,7 +3,10 @@ package com.stationly.backend.service;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.web.reactive.function.client.WebClient;
+import reactor.netty.http.client.HttpClient;
+import reactor.netty.resources.ConnectionProvider;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -79,6 +82,19 @@ public class LiveStreamPublisher {
 
     private final WebClient.Builder webClientBuilder;
     private WebClient webClient;
+    private ConnectionProvider ingestPool;
+
+    /**
+     * How long a connection to the backend may sit idle before it is retired.
+     * Node closes an idle keep-alive socket after 5 s (`http.Server`
+     * `keepAliveTimeout`, left at its default by the backend), and Reactor
+     * Netty's shared pool keeps idle connections for ever: a batch sent on a
+     * connection at the moment Node closes it failed with "Connection
+     * prematurely closed BEFORE response" (8 to 15 dropped batches a day on
+     * staging, measured 2026-12-18 to 22). Retiring them at 4 s means the
+     * Syncer never picks one the backend is about to close. Still no retries.
+     */
+    static final Duration INGEST_MAX_IDLE = Duration.ofSeconds(4);
 
     private final Thread pacerThread;
     private volatile boolean running = true;
@@ -118,24 +134,43 @@ public class LiveStreamPublisher {
         // .clone() is REQUIRED: WebClientConfig exposes a single shared
         // WebClient.Builder bean, so mutating it with defaultHeader would leak
         // our ingest secret onto every TfL API call made by TflApiClient.
+        // Its own pool, so the idle limit applies to the backend only, not to
+        // the TfL calls on the shared builder.
+        this.ingestPool = ConnectionProvider.builder("live-stream-ingest")
+                .maxIdleTime(INGEST_MAX_IDLE)
+                .evictInBackground(Duration.ofSeconds(2))
+                .build();
         this.webClient = webClientBuilder.clone()
+                .clientConnector(new ReactorClientHttpConnector(HttpClient.create(ingestPool)))
                 .baseUrl(backendUrl)
                 .defaultHeader("X-Internal-Secret", sharedSecret)
                 .build();
 
         active = true;
         pacerThread.start();
+        // While the backend's rail answer is "no" or not heard yet, RailSwitch
+        // asks with an empty batch: the reply carries `rail` like any other,
+        // and an empty batch touches no board (Syncer code review, 2026-12-22).
+        if (railSwitch != null) {
+            railSwitch.askWith(() -> post("/internal/station-updates", Map.of(), "rail ask"));
+            // At once, not at the first cycle: until the backend answers, rail stays off (RailSwitch).
+            railSwitch.askNow();
+        }
         log.info("🔌 Live-stream publisher started (target: {})", backendUrl);
     }
 
     @PreDestroy
     public void shutdown() {
+        // First, so nothing asks or queues on a pool that is about to go (PR #94 review).
+        active = false;
+        if (railSwitch != null) railSwitch.askWith(null);
         running = false;
         try {
             pacerThread.join(1000);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+        if (ingestPool != null) ingestPool.dispose();
     }
 
     /**
@@ -237,6 +272,56 @@ public class LiveStreamPublisher {
         return batch;
     }
 
+    /** The rail master switch, told what the backend says of its own (RailSwitch). Absent in tests. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.stationly.backend.nationalrail.live.RailSwitch railSwitch;
+
+    private static final com.fasterxml.jackson.databind.ObjectMapper REPLIES = new com.fasterxml.jackson.databind.ObjectMapper();
+
+    /**
+     * The top-level boolean {@code rail} in the backend's reply to a batch of
+     * boards, when it says. Parsed, not matched: a {@code "rail"} anywhere else
+     * in a body must never switch rail (PR #94 review).
+     */
+    static Boolean railIn(String reply) {
+        if (reply == null || reply.isBlank()) return null;
+        try {
+            com.fasterxml.jackson.databind.JsonNode rail = REPLIES.readTree(reply).get("rail");
+            return rail != null && rail.isBoolean() ? rail.booleanValue() : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** True when the reply says {@code "railPending": true} at the top level (backend not ready to say). */
+    static boolean railPendingIn(String reply) {
+        if (reply == null || reply.isBlank()) return false;
+        try {
+            com.fasterxml.jackson.databind.JsonNode p = REPLIES.readTree(reply).get("railPending");
+            return p != null && p.isBoolean() && p.booleanValue();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * Every reply to a batch of boards says {@code rail}; one that does not is
+     * from a backend older than National Rail (rolled back, say), which takes no
+     * rail boards: read as "no", or the Syncer kept polling rail until restarted
+     * (PR #94 re-review).
+     */
+    private void heardRail(String reply) {
+        if (railSwitch == null) return;
+        // A backend worker that has not read its flags since it started says
+        // `railPending` instead: no answer yet, so the last one stands. Read as
+        // "no", every backend restart paused rail and reset the schedules
+        // (PR #208 review).
+        // With no answer at all yet, ask again in seconds, as after a failed ask.
+        if (railPendingIn(reply)) { railSwitch.askFailed(System.currentTimeMillis()); return; }
+        Boolean rail = railIn(reply);
+        railSwitch.backendSaid(Boolean.TRUE.equals(rail), System.currentTimeMillis());
+    }
+
     private void post(String uri, Map<String, Object> batch, String label) {
         int count = batch.size();
         webClient.post()
@@ -255,8 +340,17 @@ public class LiveStreamPublisher {
                 // fallback fires. Still not worth a retry queue — the fallback
                 // exists precisely to bound that.
                 .subscribe(
-                        ok -> log.debug("✅ [WS] Delivered {} {}", count, label),
-                        err -> log.warn("⚠️ [WS] Dispatch failed for {} {}: {}", count, label, err.getMessage())
+                        ok -> {
+                            log.debug("✅ [WS] Delivered {} {}", count, label);
+                            // Only the boards endpoint answers for rail.
+                            if ("/internal/station-updates".equals(uri)) heardRail(ok);
+                        },
+                        err -> {
+                            log.warn("⚠️ [WS] Dispatch failed for {} {}: {}", count, label, err.getMessage());
+                            // Asked and not heard (the backend not up yet, at
+                            // start): ask again soon, not in a minute.
+                            if (railSwitch != null && "/internal/station-updates".equals(uri)) railSwitch.askFailed(System.currentTimeMillis());
+                        }
                 );
     }
 }

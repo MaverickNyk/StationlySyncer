@@ -1,0 +1,27 @@
+name: Antigravity PR Review
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: agy-pr-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
+    uses: MaverickNyk/stationly-reviewer/.github/workflows/review.yml@main
+    with:
+      pr_number: ${{ github.event.pull_request.number }}
+      base_sha: ${{ github.event.pull_request.base.sha }}
+      head_sha: ${{ github.event.pull_request.head.sha }}
+      sibling_repos: MaverickNyk/stationly-backend,MaverickNyk/StationlyUI,MaverickNyk/stationly-admin
+    secrets:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      REVIEWER_BOT_TOKEN: ${{ secrets.REVIEWER_BOT_TOKEN }}

@@ -1,0 +1,113 @@
+{
+  "id": "9100PADTON",
+  "name": "London Paddington",
+  "lut": "2026-12-12T07:31:00Z",
+  "lines": {
+    "national-rail": {
+      "id": "national-rail",
+      "name": "National Rail",
+      "dirs": {
+        "all": {
+          "preds": [
+            {
+              "destId": "9100RDNG4AB",
+              "displayName": "Reading",
+              "platform": "",
+              "eta": "2026-12-12T07:45:00Z",
+              "std": "2026-12-12T07:45:00Z",
+              "status": "ON_TIME",
+              "operator": "Great Western Railway",
+              "operatorCode": "GW",
+              "coaches": 9,
+              "callsAt": [
+                "9100RDNG4AB"
+              ],
+              "stops": [
+                {
+                  "name": "Reading",
+                  "id": "9100RDNG4AB",
+                  "st": "08:10",
+                  "et": "On time"
+                }
+              ],
+              "serviceId": "SVC-PAD-1"
+            },
+            {
+              "destId": "9100RDNG4AB",
+              "displayName": "Reading",
+              "platform": "",
+              "eta": "2026-12-12T07:48:00Z",
+              "std": "2026-12-12T07:48:00Z",
+              "status": "ON_TIME",
+              "operator": "Elizabeth line",
+              "operatorCode": "XR",
+              "coaches": 9,
+              "callsAt": [
+                "9100EALINGB",
+                "9100SLOUGH",
+                "9100RDNG4AB"
+              ],
+              "stops": [
+                {
+                  "name": "Ealing Broadway",
+                  "id": "9100EALINGB",
+                  "st": "07:56",
+                  "et": "On time"
+                },
+                {
+                  "name": "Slough",
+                  "id": "9100SLOUGH",
+                  "st": "08:20",
+                  "et": "On time"
+                },
+                {
+                  "name": "Reading",
+                  "id": "9100RDNG4AB",
+                  "st": "08:48",
+                  "et": "On time"
+                }
+              ],
+              "lineHint": "elizabeth-line",
+              "serviceId": "SVC-PAD-2"
+            },
+            {
+              "destId": "9100BRSTLTM",
+              "displayName": "Bristol Temple Meads",
+              "platform": "",
+              "eta": "2026-12-12T07:57:00Z",
+              "std": "2026-12-12T07:57:00Z",
+              "status": "DELAYED",
+              "operator": "Great Western Railway",
+              "operatorCode": "GW",
+              "coaches": 10,
+              "callsAt": [
+                "9100RDNG4AB",
+                "9100BRSTLTM"
+              ],
+              "stops": [
+                {
+                  "name": "Reading",
+                  "id": "9100RDNG4AB",
+                  "st": "08:22",
+                  "et": "Delayed"
+                },
+                {
+                  "name": "Bristol Temple Meads",
+                  "id": "9100BRSTLTM",
+                  "st": "09:35",
+                  "et": "Delayed"
+                }
+              ],
+              "serviceId": "SVC-PAD-3"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "messages": [
+    {
+      "text": "Trains to Heathrow may be delayed. Check before you travel."
+    }
+  ]
+}

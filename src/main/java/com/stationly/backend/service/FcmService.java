@@ -224,10 +224,23 @@ public class FcmService implements NotificationService {
                 .build();
     }
 
+    /** How long FCM holds a TfL board for a phone it cannot reach. */
+    static final long TFL_TTL_MS = 90 * 1000L;
+
     /**
      * Publish multiple messages to FCM topics (Batched by Pacer)
      */
     public void publishAll(Map<String, Object> topicPayloads) {
+        publishAll(topicPayloads, TFL_TTL_MS);
+    }
+
+    /**
+     * As {@link #publishAll(Map)}, held by FCM for {@code ttlMs} for a phone it
+     * cannot reach. TfL boards change by the second, so 90 seconds; a rail board
+     * is pushed only on a change or every 15 minutes, and at 90 seconds a phone
+     * dozing past that missed it until the next heartbeat (PR #94 re-review).
+     */
+    public void publishAll(Map<String, Object> topicPayloads, long ttlMs) {
         if (!fcmEnabled || topicPayloads == null || topicPayloads.isEmpty()) {
             log.warn("⚠️ [FCM] publishAll called but FCM disabled or empty payload");
             return;
@@ -242,7 +255,7 @@ public class FcmService implements NotificationService {
                         .putData("payload", jsonPayload)
                         .setAndroidConfig(AndroidConfig.builder()
                                 .setPriority(AndroidConfig.Priority.HIGH)
-                                .setTtl(90 * 1000) // 90 seconds in milliseconds
+                                .setTtl(ttlMs)
                                 .build())
                         .build();
                 // Upsert: Replaces existing message for this topic if one was pending

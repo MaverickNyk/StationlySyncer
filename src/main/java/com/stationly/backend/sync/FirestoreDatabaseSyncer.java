@@ -39,9 +39,11 @@ public class FirestoreDatabaseSyncer {
 
     // Add any new collections/documents you want to keep synced here!
     private final List<String> pathsToSync = List.of(
-            "metadata/subscribed_stations"
+            "metadata/subscribed_stations",
+            // The backend's feature flags: the National Rail master switch
+            // (nationalrail.live.RailSwitch). One small document.
+            "app_config/feature_flags"
     // "metadata/premium_features",
-    // "config/feature_flags"
     );
 
     // Thread-safe RAM cache of real-time document data

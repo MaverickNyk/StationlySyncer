@@ -29,6 +29,10 @@ jobs:
           TFL_APP_KEY: ${{ secrets.TFL_APP_KEY }}
           FIRESTORE_PROJECT_ID: ${{ secrets.FIRESTORE_PROJECT_ID }}
           LIVESTREAM_INGEST_SECRET: ${{ secrets.LIVESTREAM_INGEST_SECRET }}
+          # National Rail live boards (nationalrail/live/README.md). Absent
+          # secrets are empty and skipped, so rail stays off (the default).
+          NATIONALRAIL_LIVE_ENABLED: ${{ secrets.NATIONALRAIL_LIVE_ENABLED }}
+          NATIONALRAIL_LIVE_API_KEY: ${{ secrets.NATIONALRAIL_LIVE_API_KEY }}
         run: |
           cp src/main/resources/application.properties /tmp/application.properties
           
@@ -43,7 +47,9 @@ jobs:
               if [ -n "$secret_value" ]; then
                   echo "  Writing $clean_key from secret $env_var_name"
                   if grep -q "^${clean_key}=" /tmp/application.properties; then
-                      sed -i "s|^${clean_key}=.*|${clean_key}=${secret_value}|g" /tmp/application.properties
+                      # Written as is, never through sed: a value with & | or \ came out
+                      # wrong or broke the deploy (Syncer PR #94 review).
+                      KEY="$clean_key" VAL="$secret_value" python3 -c 'import os,sys; p=sys.argv[1]; k=os.environ["KEY"]; v=os.environ["VAL"]; lines=open(p).read().split("\n"); open(p,"w").write("\n".join(k+"="+v if l.startswith(k+"=") else l for l in lines))' /tmp/application.properties
                   else
                       echo "${clean_key}=${secret_value}" >> /tmp/application.properties
                   fi
