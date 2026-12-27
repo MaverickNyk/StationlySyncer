@@ -102,7 +102,7 @@ public class LdbwsRestSource implements RailBoardSource {
 
     /** The ten trains with their stops from {@code offsetMin} minutes ahead. */
     URI uri(String crs, int offsetMin) {
-        return URI.create(baseUrl + "/GetDepBoardWithDetails/" + crs.toUpperCase()
+        return URI.create(baseUrl + "/GetDepBoardWithDetails/" + crs.toUpperCase(java.util.Locale.ROOT)
                 + "?numRows=" + rows + (offsetMin > 0 ? "&timeOffset=" + offsetMin : "") + "&timeWindow=" + timeWindow);
     }
 
@@ -174,7 +174,7 @@ public class LdbwsRestSource implements RailBoardSource {
     }
 
     URI plainUri(String crs) {
-        return URI.create(baseUrl + "/GetDepartureBoard/" + crs.toUpperCase()
+        return URI.create(baseUrl + "/GetDepartureBoard/" + crs.toUpperCase(java.util.Locale.ROOT)
                 + "?numRows=" + MORE_ROWS + "&timeWindow=" + timeWindow);
     }
 
@@ -195,14 +195,21 @@ public class LdbwsRestSource implements RailBoardSource {
     private final java.util.Map<String, Later> later = new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
-     * When each busy station's full list last failed. Skipped once, the board
-     * the apps hold is better than its first ten trains; failing again within
-     * [FULL_LIST_RETRY_MS], the ten are published after all, as before, so a
-     * list that keeps failing (one station's odd answer, an outage of that
-     * call alone) never leaves its board dark.
+     * Each busy station's run of failed full lists: when it began and how many.
+     * While it is short the board is skipped, because the board the apps hold
+     * is better than its first ten trains: published as the whole board, the
+     * ten replace it and every app loses its later trains. Only a run of
+     * [FULL_LIST_FAILS] failures over [FULL_LIST_FAILING_MS] publishes the ten,
+     * so a list that keeps failing (one station's odd answer, an outage of that
+     * call alone) never leaves its board dark. Once it was any second failure
+     * within five minutes: two spike arrests 30 s apart at a busy moment
+     * published ten trains, and each failure restarted the five minutes, so it
+     * could stay that way (PR #94 review). A success ends the run.
      */
-    private final java.util.Map<String, Long> fullListFailedAt = new java.util.concurrent.ConcurrentHashMap<>();
-    static final long FULL_LIST_RETRY_MS = 5 * 60_000L;
+    private record FullListRun(long sinceMs, int fails) {}
+    private final java.util.Map<String, FullListRun> fullListFailing = new java.util.concurrent.ConcurrentHashMap<>();
+    static final int FULL_LIST_FAILS = 3;
+    static final long FULL_LIST_FAILING_MS = 2 * 60_000L;
 
     /**
      * The station's board. LDBWS answers with ten trains and their stops, or with
@@ -238,7 +245,7 @@ public class LdbwsRestSource implements RailBoardSource {
         stops.learn(crs, board, nowMs);
         try {
             merge(board, get(crs, plainUri(crs)));
-            fullListFailedAt.remove(crs);
+            fullListFailing.remove(crs);
         } catch (RailFetchException e) {
             stopIfWholeCycle(e);
             // Not the ten detailed trains alone: published as the whole board
@@ -246,11 +253,15 @@ public class LdbwsRestSource implements RailBoardSource {
             // says it is short (Syncer code review, 2026-12-25). Not fetched this
             // cycle instead; the poller logs it, and a busy moment puts it first
             // next cycle. Failing again soon after, the ten it has.
-            Long before = fullListFailedAt.put(crs, nowMs);
-            if (before == null || nowMs - before > FULL_LIST_RETRY_MS) {
+            FullListRun run = fullListFailing.merge(crs, new FullListRun(nowMs, 1),
+                    (was, one) -> new FullListRun(was.sinceMs(), was.fails() + 1));
+            if (run.fails() < FULL_LIST_FAILS || nowMs - run.sinceMs() < FULL_LIST_FAILING_MS) {
                 throw new RailFetchException(e.kind(), "its full list was not fetched: " + e.getMessage());
             }
-            log.warn("🚆 [NR] {}: full list failed twice running, its first {} trains published", crs, rows);
+            log.warn("🚆 [NR] {}: full list failing for {} min ({} tries), its first {} trains published",
+                    crs, (nowMs - run.sinceMs()) / 60_000L, run.fails(), rows);
+            // Said to be short, so the trains held after these are kept.
+            board.setPartial(true);
             return board;
         }
         stops.fill(crs, board, nowMs);
@@ -277,10 +288,14 @@ public class LdbwsRestSource implements RailBoardSource {
         if (Boolean.FALSE.equals(board.getAreServicesAvailable())) return board;
         board.setCoversUntil(ahead(board, timeWindow));
         later.values().removeIf(l -> nowMs - Math.max(l.atMs(), l.triedMs()) > 6 * LATER_EVERY_MS);
+        // Where the later board starts: right after this one ends. LDBWS starts a
+        // board at most 119 minutes ahead; with a window under that, a fixed 119
+        // left the minutes between unasked while coversUntil claimed them (PR #94 review).
+        int laterFrom = Math.min(FURTHEST_MIN, timeWindow);
         Later held = later.get(crs);
         if (held == null || nowMs - held.triedMs() >= LATER_EVERY_MS) {
             try {
-                held = new Later(nowMs, nowMs, get(crs, uri(crs, FURTHEST_MIN)));
+                held = new Later(nowMs, nowMs, get(crs, uri(crs, laterFrom)));
             } catch (RailFetchException e) {
                 // Tried: the next try waits as long as after an answer, not one
                 // cycle (code review, 2026-12-22). What was held is kept.
@@ -292,14 +307,18 @@ public class LdbwsRestSource implements RailBoardSource {
         }
         // Never fetched, or only long ago: the trains after are not known.
         if (held.board() == null || nowMs - held.atMs() > 6 * LATER_EVERY_MS) return board;
-        java.util.List<LdbwsBoard.Service> trains = after(held.board().getTrainServices(), board), buses = after(held.board().getBusServices(), board);
+        java.util.List<LdbwsBoard.Service> trains = after(held.board().getTrainServices(), board),
+                buses = after(held.board().getBusServices(), board),
+                ferries = after(held.board().getFerryServices(), board);
         int room = rows - RailStops.services(board).size();
         // Cut short, here or by LDBWS: what follows the last train is not known.
-        boolean all = trains.size() + buses.size() <= room && RailStops.services(held.board()).size() < rows;
+        boolean all = trains.size() + buses.size() + ferries.size() <= room && RailStops.services(held.board()).size() < rows;
         board.setTrainServices(append(board.getTrainServices(), trains.stream().limit(room).toList()));
         room = rows - RailStops.services(board).size();
         board.setBusServices(append(board.getBusServices(), buses.stream().limit(room).toList()));
-        board.setCoversUntil(all ? ahead(held.board(), FURTHEST_MIN + timeWindow) : null);
+        room = rows - RailStops.services(board).size();
+        board.setFerryServices(append(board.getFerryServices(), ferries.stream().limit(Math.max(0, room)).toList()));
+        board.setCoversUntil(all ? ahead(held.board(), laterFrom + timeWindow) : null);
         return board;
     }
 
@@ -314,12 +333,23 @@ public class LdbwsRestSource implements RailBoardSource {
     }
 
     /**
-     * Those of {@code held} due after the two hours {@code board} covers. Inside
-     * them the board itself is the witness: a train it no longer lists has been
-     * withdrawn.
+     * Those of {@code held} due after the two hours {@code board} covers, and not
+     * on it already. Inside them the board itself is the witness: a train it no
+     * longer lists has been withdrawn.
+     *
+     * <p>Trains already on the board are left out here, before any are counted
+     * or cut to the room left, as the backend's twin does ({@code addLater}):
+     * left to the append, a train counted twice took the place of the one after
+     * it and made the board look cut short (PR #94 review).
      */
     private java.util.List<LdbwsBoard.Service> after(java.util.List<LdbwsBoard.Service> held, LdbwsBoard board) {
-        return held == null ? java.util.List.of() : held.stream().filter(s -> minutesAhead(s, board) >= timeWindow).toList();
+        if (held == null) return java.util.List.of();
+        java.util.Set<String> here = new java.util.HashSet<>();
+        for (LdbwsBoard.Service s : RailStops.services(board)) if (s.getServiceId() != null) here.add(s.getServiceId());
+        return held.stream()
+                .filter(s -> s.getServiceId() == null || !here.contains(s.getServiceId()))
+                .filter(s -> minutesAhead(s, board) >= timeWindow)
+                .toList();
     }
 
     /** The minute {@code minutes} after {@code board} was made. */
@@ -395,10 +425,11 @@ public class LdbwsRestSource implements RailBoardSource {
         return Integer.parseInt(p[0]) * 60 + Integer.parseInt(p[1]);
     }
 
-    /** The detailed rows, then every plain row not already there (by service id), trains and buses alike. */
+    /** The detailed rows, then every plain row not already there (by service id): trains, buses and ferries alike. */
     static LdbwsBoard merge(LdbwsBoard detailed, LdbwsBoard plain) {
         detailed.setTrainServices(append(detailed.getTrainServices(), plain.getTrainServices()));
         detailed.setBusServices(append(detailed.getBusServices(), plain.getBusServices()));
+        detailed.setFerryServices(append(detailed.getFerryServices(), plain.getFerryServices()));
         return detailed;
     }
 
@@ -442,17 +473,18 @@ public class LdbwsRestSource implements RailBoardSource {
         RailFetchException last = null;
         for (int attempt = 0; attempt < 2; attempt++) {
             try {
-                if (last != null && last.kind() == RailFetchException.Kind.BUSY) {
+                boolean busyRetry = last != null && last.kind() == RailFetchException.Kind.BUSY;
+                if (busyRetry) {
                     pause(BUSY_RETRY_MS + java.util.concurrent.ThreadLocalRandom.current().nextLong(BUSY_RETRY_MS / 2 + 1));
-                    // Counted once the wait is over: a retry cut off by the
-                    // cycle's deadline is never sent.
-                    countRetry();
                 }
                 // Every call sent counts, the second try too: the quota does.
                 if (!take(System.currentTimeMillis())) {
                     throw new RailFetchException(RailFetchException.Kind.RATE_LIMITED,
                             crs + ": this hour's " + callsPerHour + " calls are spent (nationalrail.live.calls-per-hour)");
                 }
+                // Counted only once it is really sent: a retry cut off by the
+                // cycle's deadline, or refused by the hourly ceiling, is not (PR #94 review).
+                if (busyRetry) countRetry();
                 Answer res = send(req);
                 return parse(crs, res.status(), res.body());
             } catch (RailFetchException e) {

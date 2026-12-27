@@ -49,7 +49,7 @@ public class RailCrsIndex {
 
     /** Our id for a CRS, or null (including LDBWS's {@code ???} for an unknown location). */
     public String idFor(String crs) {
-        return crs == null ? null : idByCrs.get(crs.trim().toUpperCase());
+        return crs == null ? null : idByCrs.get(crs.trim().toUpperCase(java.util.Locale.ROOT));
     }
 
     public String crsFor(String stationId) {

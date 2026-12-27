@@ -39,8 +39,16 @@ import java.util.Map;
  * an old "no" read as "yes" turned rail back on every few minutes all night
  * (Syncer code review, 2026-12-22). Instead, while the answer is "no" or not
  * yet heard, the Syncer asks: an empty batch, once a minute at most
- * ({@link #askWith}), whose reply carries the same {@code rail}. Never heard
- * at all (no publisher, or no reply yet), the flag decides.
+ * ({@link #askWith}), whose reply carries the same {@code rail}.
+ *
+ * <p>Never heard means off, as the backend's own flags fail closed
+ * ({@code featureFlagService.ts}). It once meant on: at startup the first
+ * cycle called National Rail and pushed boards before the backend could say
+ * no, and with no reply ever (live stream off, a wrong ingest secret, the
+ * backend down) it kept doing so for good (PR #94 review, P1). So the
+ * publisher asks as soon as it starts ({@link #askNow}), the first cycle
+ * (20 s later) normally has the answer, and without a live stream to the
+ * backend there is no National Rail polling at all.
  */
 @Slf4j
 @Component
@@ -51,6 +59,9 @@ public class RailSwitch {
 
     /** How often the Syncer asks the backend itself while its answer is "no" or not heard yet. */
     static final long ASK_EVERY_MS = 60_000L;
+
+    /** How soon to ask again when the backend could not be reached, while its answer is not heard yet. */
+    static final long ASK_AGAIN_MS = 10_000L;
 
     private final FirestoreDatabaseSyncer docs;
     private volatile Boolean lastAllowed;
@@ -78,6 +89,26 @@ public class RailSwitch {
      */
     public void askWith(Runnable asker) { this.asker = asker; }
 
+    /** Asks the backend at once, when the publisher starts, so the first cycle normally has its answer. */
+    public void askNow() { askNow(System.currentTimeMillis()); }
+
+    void askNow(long nowMs) {
+        Runnable ask = asker;
+        if (ask == null) return;
+        askedMs = nowMs;
+        try { ask.run(); } catch (RuntimeException e) { log.debug("🚆 [NR] Could not ask the backend: {}", e.getMessage()); }
+    }
+
+    /**
+     * A batch of boards did not reach the backend. While its answer is not
+     * heard yet, the next ask comes {@link #ASK_AGAIN_MS} from now instead of a
+     * minute: at start the backend may not be listening yet, and rail waited
+     * over a minute for its first board (PR #94 re-review).
+     */
+    public void askFailed(long nowMs) {
+        if (backendTakes == null) askedMs = Math.min(askedMs, nowMs - ASK_EVERY_MS + ASK_AGAIN_MS);
+    }
+
     /** False while the live flag is explicitly off for the server, or the backend recently said it takes no rail boards. */
     public boolean allowed() { return allowed(System.currentTimeMillis()); }
 
@@ -96,15 +127,16 @@ public class RailSwitch {
         if (before == null || before != allowed) {
             lastAllowed = allowed;
             if (!allowed) log.info("🚆 [NR] Switched OFF by {}: no calls to National Rail until it is back on",
-                    byFlag ? "the backend (it takes no rail boards)" : FLAG + " in " + DOC);
+                    !byFlag ? FLAG + " in " + DOC
+                            : takes == null ? "the backend (no answer yet)" : "the backend (it takes no rail boards)");
             else if (before != null) log.info("🚆 [NR] Switched back ON: boards resume this cycle");
         }
         return allowed;
     }
 
-    /** The backend's last answer stands until it gives another; never heard allows. Package-private for the tests. */
+    /** The backend's last answer stands until it gives another; never heard is off. Package-private for the tests. */
     static boolean backendAllows(Boolean takes) {
-        return takes == null || takes;
+        return Boolean.TRUE.equals(takes);
     }
 
     /**

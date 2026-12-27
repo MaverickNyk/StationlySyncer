@@ -40,8 +40,10 @@ final class RailStops {
     private static final class Station {
         /** Service id to its stops. An empty list: asked, and it has none. */
         final Map<String, List<CallingPointList>> stops = new HashMap<>();
-        long askedMs = Long.MIN_VALUE / 2;
-        long usedMs;
+        // Volatile: a station's own fetch writes them while another station's
+        // learn() reads them to forget old stations (PR #94 review).
+        volatile long askedMs = Long.MIN_VALUE / 2;
+        volatile long usedMs;
     }
 
     private final Map<String, Station> stations = new ConcurrentHashMap<>();
@@ -51,7 +53,12 @@ final class RailStops {
         stations.values().removeIf(s -> nowMs - s.usedMs > FORGET_STATION_MS);
         Station station = station(crs, nowMs);
         for (Service s : services(detailed)) {
-            if (s.getServiceId() != null) station.stops.put(s.getServiceId(), timetabled(s.getSubsequentCallingPoints()));
+            if (s.getServiceId() == null) continue;
+            // A later answer without a train's stops never wipes the ones known
+            // (backend twin: fillStops). Unknown, it is marked asked, so it is
+            // not asked about again (PR #94 review).
+            if (hasStops(s)) station.stops.put(s.getServiceId(), timetabled(s.getSubsequentCallingPoints()));
+            else station.stops.putIfAbsent(s.getServiceId(), List.of());
         }
     }
 
@@ -89,7 +96,7 @@ final class RailStops {
     }
 
     private Station station(String crs, long nowMs) {
-        Station s = stations.computeIfAbsent(crs.toUpperCase(), k -> new Station());
+        Station s = stations.computeIfAbsent(crs.toUpperCase(java.util.Locale.ROOT), k -> new Station());
         s.usedMs = nowMs;
         return s;
     }
@@ -98,11 +105,12 @@ final class RailStops {
         return s.getSubsequentCallingPoints() != null && !s.getSubsequentCallingPoints().isEmpty();
     }
 
-    /** Trains and buses, in the order the board gives them. */
+    /** Trains, buses and ferries, in the order the board gives them (the transform shows all three). */
     static List<Service> services(LdbwsBoard b) {
         List<Service> out = new ArrayList<>();
         if (b.getTrainServices() != null) out.addAll(b.getTrainServices());
         if (b.getBusServices() != null) out.addAll(b.getBusServices());
+        if (b.getFerryServices() != null) out.addAll(b.getFerryServices());
         return out;
     }
 

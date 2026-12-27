@@ -496,13 +496,16 @@ class NationalRailLiveTest {
         assertTrue(RailSwitch.allowedBy(Map.of("values", Map.of("nationalRail.enabled", Map.of("android", false)))), "only the apps off");
         assertTrue(RailSwitch.allowedBy(Map.of("values", Map.of("nationalRail.enabled", Map.of("server", "false")))), "not a boolean: ignored, like the backend");
         assertTrue(RailSwitch.allowedBy(Map.of("values", "junk")));
-        assertTrue(new RailSwitch(null).allowed(), "no Firestore: the pinned env switch decides");
+        assertFalse(new RailSwitch(null).allowed(), "no Firestore and the backend not heard yet: off (PR #94 review)");
+        RailSwitch heard = new RailSwitch(null);
+        heard.backendSaid(true, System.currentTimeMillis());
+        assertTrue(heard.allowed(), "no Firestore, the backend says yes: the pinned env switch decides");
     }
 
     @Test
     void theBackendSayingItTakesNoRailBoardsStopsTheSyncerUntilItSaysYes() {
         long t = 10_000_000L;
-        assertTrue(RailSwitch.backendAllows(null), "never heard: the flag decides");
+        assertFalse(RailSwitch.backendAllows(null), "never heard: off, as the backend's flags fail closed (PR #94 review)");
         assertFalse(RailSwitch.backendAllows(false));
         assertTrue(RailSwitch.backendAllows(true));
         RailSwitch railSwitch = new RailSwitch(null);
@@ -539,7 +542,103 @@ class NationalRailLiveTest {
     void anAskThatThrowsNeverStopsTheSwitch() {
         RailSwitch railSwitch = new RailSwitch(null);
         railSwitch.askWith(() -> { throw new IllegalStateException("no web client"); });
-        assertTrue(railSwitch.allowed(10_000_000L), "never heard and the ask failed: the flag decides");
+        assertFalse(railSwitch.allowed(10_000_000L), "never heard and the ask failed: still off, and no exception");
+        railSwitch.backendSaid(true, 10_000_100L);
+        assertTrue(railSwitch.allowed(10_000_200L), "on once the backend says yes");
+    }
+
+    @Test
+    void anAskThatDidNotReachTheBackendIsMadeAgainSoonNotInAMinute() {
+        long t = 10_000_000L;
+        AtomicInteger asks = new AtomicInteger();
+        RailSwitch railSwitch = new RailSwitch(null);
+        railSwitch.askWith(asks::incrementAndGet);
+        railSwitch.askNow(t);
+        railSwitch.askFailed(t + 100);
+        railSwitch.allowed(t + 5_000);
+        assertEquals(1, asks.get(), "not at once");
+        railSwitch.allowed(t + 100 + RailSwitch.ASK_AGAIN_MS);
+        assertEquals(2, asks.get(), "ten seconds on, not a minute (PR #94 re-review)");
+        railSwitch.backendSaid(false, t + 20_000);
+        railSwitch.askFailed(t + 21_000);
+        railSwitch.allowed(t + 35_000);
+        assertEquals(2, asks.get(), "once heard, the minute stands");
+    }
+
+    @Test
+    void theSwitchAsksTheBackendAsSoonAsThePublisherStartsAndStaysOffUntilItAnswers() {
+        long t = 10_000_000L;
+        AtomicInteger asks = new AtomicInteger();
+        RailSwitch railSwitch = new RailSwitch(null);
+        railSwitch.askNow(t);
+        assertEquals(0, asks.get(), "no asker yet: nothing to do");
+        railSwitch.askWith(asks::incrementAndGet);
+        railSwitch.askNow(t);
+        assertEquals(1, asks.get(), "asked at once, not at the first cycle");
+        assertFalse(railSwitch.allowed(t + 20_000), "the first cycle, before the reply: no call to National Rail");
+        assertEquals(1, asks.get(), "and no second ask within the minute");
+        railSwitch.backendSaid(true, t + 21_000);
+        assertTrue(railSwitch.allowed(t + 50_000), "the backend said yes: boards go out");
+    }
+
+    @Test
+    void stopsAlreadyKnownAreNotWipedByALaterAnswerWithout() {
+        RailStops stops = new RailStops();
+        long t = 10_000_000L;
+        LdbwsBoard withStops = new LdbwsBoard();
+        LdbwsBoard.Service a = svc("10:00", "A");
+        a.setServiceId("a1");
+        LdbwsBoard.CallingPoint p = new LdbwsBoard.CallingPoint();
+        p.setCrs("CLJ"); p.setLocationName("Clapham Junction"); p.setSt("10:07");
+        LdbwsBoard.CallingPointList l = new LdbwsBoard.CallingPointList();
+        l.setCallingPoint(List.of(p));
+        a.setSubsequentCallingPoints(List.of(l));
+        withStops.setTrainServices(new ArrayList<>(List.of(a)));
+        stops.learn("wat", withStops, t);
+
+        LdbwsBoard without = new LdbwsBoard();
+        LdbwsBoard.Service again = svc("10:00", "A");
+        again.setServiceId("a1");
+        without.setTrainServices(new ArrayList<>(List.of(again)));
+        stops.learn("WAT", without, t + 1_000);
+
+        LdbwsBoard plain = new LdbwsBoard();
+        LdbwsBoard.Service bare = svc("10:00", "A");
+        bare.setServiceId("a1");
+        plain.setTrainServices(new ArrayList<>(List.of(bare)));
+        stops.fill("WAT", plain, t + 2_000);
+        assertEquals("CLJ", bare.getSubsequentCallingPoints().get(0).getCallingPoint().get(0).getCrs(),
+                "the stops it learned first are still there (PR #94 review)");
+    }
+
+    @Test
+    void anEmptyMessageListNeverStopsTheTrimAndAPushIsAlwaysCutUnderTheCap() throws Exception {
+        RailStationPayload big = NationalRailBoardTransform.transform(
+                mapper.readValue(getClass().getResourceAsStream("/nationalrail/fixtures/wat-board.json"), LdbwsBoard.class), WAT, index::idFor);
+        List<RailPredictionItem> many = new ArrayList<>();
+        for (int i = 0; i < 4; i++) many.addAll(preds(big));
+        RailStationPayload noMessages = withPreds(big, many, new ArrayList<>());
+        assertTrue(RailFcmTrim.size(noMessages, mapper) > RailFcmTrim.MAX_BYTES);
+        assertTrue(RailFcmTrim.size(RailFcmTrim.trim(noMessages, mapper), mapper) <= RailFcmTrim.MAX_BYTES,
+                "an empty list once threw at messages.get(0) (PR #94 review)");
+
+        // One train, placed by its stops alone, with more stops and words than a push holds.
+        RailPredictionItem one = new RailPredictionItem();
+        one.setDestId(""); one.setDisplayName("Paris Nord"); one.setStatus("DELAYED"); one.setServiceId("es1");
+        one.setEta("2026-12-18T12:01:00Z"); one.setStd("2026-12-18T12:01:00Z"); one.setReason("r".repeat(900));
+        List<RailPredictionItem.Stop> far = new ArrayList<>();
+        for (int i = 0; i < 80; i++) { RailPredictionItem.Stop s = new RailPredictionItem.Stop(); s.setName("Somewhere " + i); s.setSt("13:20"); far.add(s); }
+        one.setStops(far);
+        RailStationPayload heavy = withPreds(big, List.of(one), List.of(new RailStationPayload.Message("m".repeat(3000))));
+        RailStationPayload sent = RailFcmTrim.trim(heavy, mapper);
+        assertTrue(RailFcmTrim.size(sent, mapper) <= RailFcmTrim.MAX_BYTES, "under FCM's cap, as a last resort");
+        assertEquals("es1", preds(sent).get(0).getServiceId(), "the train itself still goes");
+        assertEquals(80, preds(heavy).get(0).getStops().size(), "the live stream's copy is untouched");
+        // Never "no messages" (an app reads that as the notices cleared), and a
+        // train placed by its stops keeps some (PR #94 re-review).
+        assertEquals(1, sent.getMessages().size(), "the message is shortened, never dropped");
+        assertTrue(sent.getMessages().get(0).getText().length() <= RailFcmTrim.MESSAGE_CHARS, "cut only as far as needed");
+        assertEquals(RailFcmTrim.LAST_STOPS, preds(sent).get(0).getStops().size(), "a Eurostar keeps its first stops");
     }
 
     @Test

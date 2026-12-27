@@ -23,6 +23,8 @@ import java.util.Map;
  */
 public final class RailFcmTrim {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(RailFcmTrim.class);
+
     /** Under 4096 with room for the {@code payload} key and FCM's own envelope. */
     public static final int MAX_BYTES = 3800;
     static final int MESSAGE_CHARS = 200;
@@ -44,7 +46,8 @@ public final class RailFcmTrim {
         RailStationPayload out = copy(full, preds, messages);
         // Messages first, but only down to ONE short one: a disruption notice
         // matters more than the tenth train.
-        if (messages != null && size(out, mapper) > maxBytes) {
+        // Not an empty list: get(0) would throw and the station would go unpublished (PR #94 review).
+        if (messages != null && !messages.isEmpty() && size(out, mapper) > maxBytes) {
             RailStationPayload.Message first = messages.get(0);
             String text = first.getText();
             if (text.length() > MESSAGE_CHARS) text = text.substring(0, MESSAGE_CHARS - 1).trim() + "…";
@@ -56,7 +59,51 @@ public final class RailFcmTrim {
             // No longer every train up to then.
             out.setCoversUntil(null);
         }
+        // Still too big with one train left: that train's stops and a long
+        // reason, then the message shortened further. Never the message
+        // itself, and never a Eurostar's stops: an app reads "no messages" as
+        // the notices cleared, and a Eurostar without stops as calling
+        // everywhere (PR #94 re-review). FCM drops an oversized message without
+        // a word (FcmService does no size check), so what is left is logged.
+        if (size(out, mapper) > maxBytes && !preds.isEmpty()) {
+            preds.set(0, lastResort(preds.get(0)));
+            out = copy(full, preds, out.getMessages());
+            out.setCoversUntil(null);
+            if (size(out, mapper) > maxBytes && out.getMessages() != null && !out.getMessages().isEmpty()) {
+                String text = out.getMessages().get(0).getText();
+                if (text.length() > LAST_MESSAGE_CHARS) text = text.substring(0, LAST_MESSAGE_CHARS - 1).trim() + "…";
+                out = copy(full, preds, List.of(new RailStationPayload.Message(text)));
+                out.setCoversUntil(null);
+            }
+        }
+        int bytes = size(out, mapper);
+        if (bytes > maxBytes) log.warn("🚆 [NR] {}: push still {} bytes after trimming (limit {}); FCM may drop it", full.getId(), bytes, maxBytes);
         return out;
+    }
+
+    /** Reasons longer than this are cut in a last-resort trim. */
+    static final int REASON_CHARS = 120;
+
+    /** The one message, in a last-resort trim. */
+    static final int LAST_MESSAGE_CHARS = 80;
+
+    /** Of a train placed by its stops alone, the stops a last-resort trim keeps. */
+    static final int LAST_STOPS = 12;
+
+    /**
+     * The train with no stops and a short reason: what a push can always carry.
+     * A train placed by its stops alone keeps its first few: without them an
+     * app shows it on every "calling at" board.
+     */
+    private static RailPredictionItem lastResort(RailPredictionItem p) {
+        RailPredictionItem c = stripped(p);
+        if (placedByStopsAlone(p) && p.getStops() != null) {
+            c.setStops(new ArrayList<>(p.getStops().subList(0, Math.min(LAST_STOPS, p.getStops().size()))));
+        }
+        String reason = p.getReason();
+        if (reason != null && reason.length() > REASON_CHARS) reason = reason.substring(0, REASON_CHARS - 1).trim() + "…";
+        c.setReason(reason);
+        return c;
     }
 
     /**
@@ -75,6 +122,11 @@ public final class RailFcmTrim {
 
     private static RailPredictionItem withoutStops(RailPredictionItem p) {
         if (p.getStops() == null || placedByStopsAlone(p)) return p;
+        return stripped(p);
+    }
+
+    /** A copy of {@code p} without its stops. */
+    private static RailPredictionItem stripped(RailPredictionItem p) {
         RailPredictionItem c = new RailPredictionItem();
         c.setDestId(p.getDestId()); c.setDisplayName(p.getDisplayName()); c.setPlatform(p.getPlatform());
         c.setEta(p.getEta()); c.setStd(p.getStd()); c.setStatus(p.getStatus()); c.setExpected(p.getExpected());

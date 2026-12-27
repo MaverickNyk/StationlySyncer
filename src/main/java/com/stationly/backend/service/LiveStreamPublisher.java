@@ -151,12 +151,19 @@ public class LiveStreamPublisher {
         // While the backend's rail answer is "no" or not heard yet, RailSwitch
         // asks with an empty batch: the reply carries `rail` like any other,
         // and an empty batch touches no board (Syncer code review, 2026-12-22).
-        if (railSwitch != null) railSwitch.askWith(() -> post("/internal/station-updates", Map.of(), "rail ask"));
+        if (railSwitch != null) {
+            railSwitch.askWith(() -> post("/internal/station-updates", Map.of(), "rail ask"));
+            // At once, not at the first cycle: until the backend answers, rail stays off (RailSwitch).
+            railSwitch.askNow();
+        }
         log.info("🔌 Live-stream publisher started (target: {})", backendUrl);
     }
 
     @PreDestroy
     public void shutdown() {
+        // First, so nothing asks or queues on a pool that is about to go (PR #94 review).
+        active = false;
+        if (railSwitch != null) railSwitch.askWith(null);
         running = false;
         try {
             pacerThread.join(1000);
@@ -269,13 +276,33 @@ public class LiveStreamPublisher {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.stationly.backend.nationalrail.live.RailSwitch railSwitch;
 
-    private static final java.util.regex.Pattern RAIL_REPLY = java.util.regex.Pattern.compile("\"rail\"\\s*:\\s*(true|false)");
+    private static final com.fasterxml.jackson.databind.ObjectMapper REPLIES = new com.fasterxml.jackson.databind.ObjectMapper();
 
-    /** {@code rail} in the backend's reply to a batch of boards, when it says. */
+    /**
+     * The top-level boolean {@code rail} in the backend's reply to a batch of
+     * boards, when it says. Parsed, not matched: a {@code "rail"} anywhere else
+     * in a body must never switch rail (PR #94 review).
+     */
+    static Boolean railIn(String reply) {
+        if (reply == null || reply.isBlank()) return null;
+        try {
+            com.fasterxml.jackson.databind.JsonNode rail = REPLIES.readTree(reply).get("rail");
+            return rail != null && rail.isBoolean() ? rail.booleanValue() : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * Every reply to a batch of boards says {@code rail}; one that does not is
+     * from a backend older than National Rail (rolled back, say), which takes no
+     * rail boards: read as "no", or the Syncer kept polling rail until restarted
+     * (PR #94 re-review).
+     */
     private void heardRail(String reply) {
-        if (railSwitch == null || reply == null) return;
-        java.util.regex.Matcher m = RAIL_REPLY.matcher(reply);
-        if (m.find()) railSwitch.backendSaid(Boolean.parseBoolean(m.group(1)), System.currentTimeMillis());
+        if (railSwitch == null) return;
+        Boolean rail = railIn(reply);
+        railSwitch.backendSaid(Boolean.TRUE.equals(rail), System.currentTimeMillis());
     }
 
     private void post(String uri, Map<String, Object> batch, String label) {
@@ -298,9 +325,15 @@ public class LiveStreamPublisher {
                 .subscribe(
                         ok -> {
                             log.debug("✅ [WS] Delivered {} {}", count, label);
-                            heardRail(ok);
+                            // Only the boards endpoint answers for rail.
+                            if ("/internal/station-updates".equals(uri)) heardRail(ok);
                         },
-                        err -> log.warn("⚠️ [WS] Dispatch failed for {} {}: {}", count, label, err.getMessage())
+                        err -> {
+                            log.warn("⚠️ [WS] Dispatch failed for {} {}: {}", count, label, err.getMessage());
+                            // Asked and not heard (the backend not up yet, at
+                            // start): ask again soon, not in a minute.
+                            if (railSwitch != null && "/internal/station-updates".equals(uri)) railSwitch.askFailed(System.currentTimeMillis());
+                        }
                 );
     }
 }

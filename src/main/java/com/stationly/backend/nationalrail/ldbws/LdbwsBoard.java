@@ -32,6 +32,15 @@ public class LdbwsBoard {
     @com.fasterxml.jackson.annotation.JsonIgnore
     private java.time.Instant coversUntil;
 
+    /**
+     * Not LDBWS's: only the first ten trains, the full list failing for a while
+     * ({@code LdbwsRestSource}). The payload then says {@code trimmed}, so the
+     * backend and the apps keep the trains they hold after these, instead of
+     * taking ten as the whole board (PR #94 re-review, P1).
+     */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private boolean partial;
+
     @Data
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static class Message {

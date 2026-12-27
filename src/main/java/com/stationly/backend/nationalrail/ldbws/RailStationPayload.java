@@ -31,7 +31,9 @@ public class RailStationPayload {
      * True on a copy cut down to fit FCM ({@code RailFcmTrim}): stops dropped,
      * maybe the later trains too. The app then refreshes the head of the board
      * it holds and keeps the rest, instead of taking this as the whole board.
-     * Absent on the full payload (live stream, backend cache, REST).
+     * Also true on a board that is only its first ten trains, its full list
+     * failing ({@code LdbwsBoard.partial}): the backend joins it to the board it
+     * holds. Absent on a whole board.
      */
     private Boolean trimmed;
 

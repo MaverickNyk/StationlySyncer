@@ -48,6 +48,9 @@ public final class NationalRailBoardTransform {
             add(rows, board.getBusServices(), "bus", generated, stationId, resolve);
             add(rows, board.getFerryServices(), "ferry", generated, stationId, resolve);
         }
+        // Ties by service id in plain code-unit order, as the backend twin
+        // (nationalRailTransform.ts compares with < and >, not localeCompare:
+        // service ids mix cases and + / =, which a locale orders differently).
         rows.sort(Comparator.comparingLong((Row r) -> r.sortMs)
                 .thenComparing(r -> Objects.requireNonNullElse(r.item.getServiceId(), "")));
 
@@ -72,6 +75,7 @@ public final class NationalRailBoardTransform {
         for (String text : rankNotices(texts)) messages.add(new RailStationPayload.Message(text));
         if (!messages.isEmpty()) payload.setMessages(messages);
         if (board.getCoversUntil() != null) payload.setCoversUntil(iso(board.getCoversUntil().toEpochMilli()));
+        if (board.isPartial()) payload.setTrimmed(Boolean.TRUE);
         return payload;
     }
 
@@ -167,7 +171,8 @@ public final class NationalRailBoardTransform {
                     boolean cpCancelled = Boolean.TRUE.equals(cp.getIsCancelled())
                             || "cancelled".equalsIgnoreCase(Objects.requireNonNullElse(cp.getEt(), "").trim());
                     String stopName = placeName(Objects.requireNonNullElse(cp.getLocationName(), "").trim(), cp.getCrs());
-                    if (!stopName.isEmpty() && cp.getSt() != null) {
+                    // A blank time is no time, as the twin's `name && cp.st` (PR #94 review).
+                    if (!stopName.isEmpty() && cp.getSt() != null && !cp.getSt().trim().isEmpty()) {
                         RailPredictionItem.Stop stop = new RailPredictionItem.Stop();
                         stop.setName(stopName);
                         String stopId = cp.getCrs() != null ? resolve.apply(cp.getCrs()) : null;

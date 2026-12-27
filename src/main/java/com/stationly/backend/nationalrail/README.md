@@ -42,11 +42,15 @@ the Push Port gives raw train events, so we would build boards ourselves
 replacement buses, formations), weeks of work with the risk of a board that
 disagrees with the station's. Polling was a small job and is enough at first.
 
-**When to build it.** When saved rail stations approach 150 to 200: at the
-current schedule a station costs about 20 to 25 calls an hour in the day, and
-the licence allows 5,000 an hour for everything (backend
-`docs/national-rail/OPERATIONS.md`, "Quota"), or sooner if per-train alerts are
-wanted. It needs the owner's Push Port subscription on the Rail Data
+**When to build it.** Sooner for busy stations than quiet ones. A quiet
+station backs off to a check every 10 to 30 minutes and costs a few calls an
+hour; a busy one changes at almost every 2-minute check and each check is 3 to
+5 calls (the detailed list, the full list, up to three stop lookups), so 90 to
+150 calls an hour. The Syncer's ceiling is 3,500 an hour (the licence allows
+5,000 for everything: backend `docs/national-rail/OPERATIONS.md`, "Quota"), so
+about 25 to 40 busy stations, or a few hundred mostly quiet ones, reach it
+(PR #94 review). Build it when watched busy stations near 25, or sooner if
+per-train alerts are wanted. It needs the owner's Push Port subscription on the Rail Data
 Marketplace.
 
 **Where to find it.** Commit `1b8b349` on this branch ("feat(national-rail):

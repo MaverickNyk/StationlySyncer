@@ -57,8 +57,12 @@ public class NationalRailLivePoller {
     static final long AUTH_PAUSE_MS = 10 * 60_000L;
     /**
      * How long a cycle waits for its boards, from when they are asked for. Above
-     * the source's own worst case for one board (two calls, each two 6-second
-     * attempts, about 40 s), so a slow answer is used, not thrown away; boards
+     * the source's own worst case for one busy board (the detailed and full
+     * lists, each up to two 6-second attempts with a 2 to 3 s wait between, then
+     * stop lookups only while under 7 s from the start: about 30 s), so a slow
+     * answer is used, not thrown away. The cycle as a whole is the pool's
+     * waves: [POOL_THREADS] boards at a time, at most `max-per-cycle` (20) of
+     * them, so five waves of about 5 s each on a healthy day; boards
      * still out at the end are cut, their fetches stopped, and fetched next
      * cycle. Each board once had 15 s of its own, less than the source may
      * take, and a fetch that ran over kept a pool thread and kept calling
@@ -82,7 +86,15 @@ public class NationalRailLivePoller {
     private final RailPollPlan plan = new RailPollPlan();
     private final Map<String, String> fingerprints = new ConcurrentHashMap<>();
     private final Map<String, Long> lastSentAt = new ConcurrentHashMap<>();
-    private final ExecutorService pool = Executors.newFixedThreadPool(4, r -> {
+    /**
+     * Boards fetched side by side. Kept small: the gateway's spike arrest counts
+     * bursts across all its consumers. With `max-per-cycle` at 20, a cycle is
+     * five waves; it was 40, ten waves of a busy station's up to five calls,
+     * which could pass [CYCLE_WAIT_MS] on a healthy day and cut the last wave
+     * (PR #94 review). Boards cut go first next cycle.
+     */
+    static final int POOL_THREADS = 4;
+    private final ExecutorService pool = Executors.newFixedThreadPool(POOL_THREADS, r -> {
         Thread t = new Thread(r, "nr-live");
         t.setDaemon(true);
         return t;
@@ -111,7 +123,7 @@ public class NationalRailLivePoller {
     public NationalRailLivePoller(
             @Value("${nationalrail.live.enabled:false}") boolean enabled,
             @Value("${nationalrail.live.source:ldbws}") String sourceName,
-            @Value("${nationalrail.live.max-per-cycle:40}") int budget,
+            @Value("${nationalrail.live.max-per-cycle:20}") int budget,
             @Value("${nationalrail.live.backoff-ms:60000}") long backoffMs,
             @Value("${nationalrail.live.check-min-ms:120000}") long checkMinMs,
             @Value("${nationalrail.live.check-max-ms:600000}") long checkMaxMs,
@@ -294,6 +306,8 @@ public class NationalRailLivePoller {
                         // are still used.
                         pending.values().forEach(f -> { if (!f.isDone()) f.cancel(true); });
                         pause(seenAt + backoffMs, "rate limited");
+                        // First in line after the pause, like the boards stopped with it (PR #94 review).
+                        late.add(id);
                     }
                     if (rf.kind() == RailFetchException.Kind.AUTH) {
                         // The key itself was refused: every other call this

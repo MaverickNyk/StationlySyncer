@@ -183,14 +183,38 @@ class LdbwsRestSourceTest {
         RailFetchException e = assertThrows(RailFetchException.class, () -> api.at(12, 0));
         assertEquals(RailFetchException.Kind.BUSY, e.kind(), "busy: first in line next cycle");
         assertEquals(List.of("details+0", "plain"), api.calls, "and no stops asked for a board not published");
-        // Failing again next cycle: its first ten after all, never a dark board.
-        LdbwsBoard ten = api.at(12, 1);
+        // Failing again a minute later: still skipped, a spike arrest is a moment
+        // (two 30 s apart once published ten trains: PR #94 review).
+        assertThrows(RailFetchException.class, () -> api.at(12, 1));
+        // A third failure, two minutes into the run: its first ten after all, never a dark board.
+        LdbwsBoard ten = api.at(12, 2);
         assertEquals(10, ten.getTrainServices().size());
+        assertTrue(ten.isPartial(), "said to be short, so the trains held after these are kept (PR #94 re-review)");
+        assertEquals(Boolean.TRUE, com.stationly.backend.nationalrail.ldbws.NationalRailBoardTransform
+                .transform(ten, "9100WATRLMN", c -> null).getTrimmed(), "and its payload says trimmed");
         // The list back: the whole board again, and a later failure skips once more.
         api.plainDown = false;
-        assertEquals(40, api.at(12, 2).getTrainServices().size());
+        LdbwsBoard whole = api.at(12, 3);
+        assertEquals(40, whole.getTrainServices().size());
+        assertFalse(whole.isPartial());
         api.plainDown = true;
-        assertThrows(RailFetchException.class, () -> api.at(12, 3));
+        assertThrows(RailFetchException.class, () -> api.at(12, 4));
+    }
+
+    @Test
+    void aLaterTrainAlreadyOnTheBoardNeverTakesThePlaceOfTheOneAfterIt() throws Exception {
+        // Nine trains in the two hours, the last at exactly two hours (14:00),
+        // and one more at 14:15: the later board has both 14:00 and 14:15.
+        FakeLdbws api = new FakeLdbws();
+        for (int i = 0; i < 8; i++) api.train("q" + i, LocalTime.of(12, 10).plusMinutes(10L * i), "CLJ");
+        api.train("s1", LocalTime.of(14, 0), "CLJ");
+        api.train("s2", LocalTime.of(14, 15), "CLJ");
+        LdbwsBoard b = api.at(12, 0);
+        List<String> ids = b.getTrainServices().stream().map(Service::getServiceId).toList();
+        assertEquals(10, ids.size(), "room for one more, and it is filled");
+        assertTrue(ids.contains("s2"), "14:15, not 14:00 counted twice (PR #94 review)");
+        assertEquals(1, ids.stream().filter("s1"::equals).count());
+        assertNotNull(b.getCoversUntil(), "every train up to then: complete, not cleared");
     }
 
     @Test
