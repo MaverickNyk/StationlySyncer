@@ -1,0 +1,100 @@
+{
+  "generatedAt": "2026-12-12T23:31:05.1234567+00:00",
+  "locationName": "London Waterloo",
+  "crs": "WAT",
+  "platformAvailable": true,
+  "areServicesAvailable": true,
+  "nrccMessages": [{ "Value": "<p>Disruption between Woking and Guildford until 10:00.</p>" }],
+  "trainServices": [
+    {
+      "std": "23:42", "etd": "On time", "platform": "3",
+      "operator": "South Western Railway", "operatorCode": "SW",
+      "isCircularRoute": false, "isCancelled": false, "filterLocationCancelled": false,
+      "serviceType": "train", "length": 10, "detachFront": false, "isReverseFormation": false,
+      "serviceID": "SVC-WAT-1",
+      "origin": [{ "locationName": "London Waterloo", "crs": "WAT" }],
+      "destination": [{ "locationName": "Portsmouth Harbour", "crs": "PMH" }],
+      "subsequentCallingPoints": [{ "callingPoint": [
+        { "locationName": "Woking", "crs": "WOK", "st": "00:07", "et": "On time", "isCancelled": false, "length": 10 },
+        { "locationName": "Guildford", "crs": "GLD", "st": "00:18", "et": "On time", "isCancelled": false },
+        { "locationName": "Portsmouth Harbour", "crs": "PMH", "st": "01:17", "et": "On time", "isCancelled": false }
+      ]}]
+    },
+    {
+      "std": "23:50", "etd": "23:58", "platform": null,
+      "operator": "South Western Railway", "operatorCode": "SW",
+      "serviceType": "train", "length": 8, "isCancelled": false,
+      "delayReason": "This train has been delayed by a signalling problem at Surbiton",
+      "serviceID": "SVC-WAT-2",
+      "destination": [{ "locationName": "Guildford", "crs": "GLD", "via": "via Cobham" }],
+      "subsequentCallingPoints": [{ "callingPoint": [
+        { "locationName": "Clapham Junction", "crs": "CLJ", "st": "23:57", "et": "00:05" },
+        { "locationName": "Surbiton", "crs": "SUR", "st": "00:12", "et": "00:19" },
+        { "locationName": "Guildford", "crs": "GLD", "st": "00:45", "et": "00:51" }
+      ]}]
+    },
+    {
+      "std": "23:53", "etd": "Cancelled", "platform": "12",
+      "operator": "South Western Railway", "operatorCode": "SW",
+      "serviceType": "train", "isCancelled": true,
+      "cancelReason": "This train has been cancelled because of a shortage of train crew",
+      "serviceID": "SVC-WAT-3",
+      "destination": [{ "locationName": "Basingstoke", "crs": "BSK" }],
+      "subsequentCallingPoints": [{ "callingPoint": [
+        { "locationName": "Woking", "crs": "WOK", "st": "00:18", "et": "Cancelled", "isCancelled": true },
+        { "locationName": "Basingstoke", "crs": "BSK", "st": "00:40", "et": "Cancelled", "isCancelled": true }
+      ]}]
+    },
+    {
+      "std": "23:55", "etd": "Delayed", "platform": "7",
+      "operator": "South Western Railway", "operatorCode": "SW",
+      "serviceType": "train", "length": 0, "isCancelled": false,
+      "serviceID": "SVC-WAT-4",
+      "destination": [{ "locationName": "London Waterloo", "crs": "WAT", "via": "via Hounslow" }],
+      "isCircularRoute": true,
+      "subsequentCallingPoints": [{ "callingPoint": [
+        { "locationName": "Vauxhall", "crs": "VXH", "st": "23:58", "et": "Delayed" },
+        { "locationName": "Hounslow", "crs": "HOU", "st": "00:30", "et": "Delayed" },
+        { "locationName": "London Waterloo", "crs": "WAT", "st": "01:05", "et": "Delayed" }
+      ]}]
+    },
+    {
+      "std": "00:02", "etd": "No report", "platform": "15",
+      "operator": "South Western Railway", "operatorCode": "SW",
+      "serviceType": "train", "serviceID": "SVC-WAT-5",
+      "destination": [{ "locationName": "Reading", "crs": "RDG" }],
+      "subsequentCallingPoints": [{ "callingPoint": [
+        { "locationName": "Unknown Halt", "crs": "???", "st": "00:20", "et": "No report" },
+        { "locationName": "Reading", "crs": "RDG", "st": "01:10", "et": "No report" }
+      ]}]
+    },
+    {
+      "std": "00:10", "etd": "00:14*", "platform": "9",
+      "operator": "South Western Railway", "operatorCode": "SW",
+      "serviceType": "train", "length": 12, "serviceID": "SVC-WAT-6",
+      "destination": [{ "locationName": "Portsmouth Harbour", "crs": "PMH" }, { "locationName": "Southampton Central", "crs": "SOU" }],
+      "subsequentCallingPoints": [
+        { "callingPoint": [
+          { "locationName": "Woking", "crs": "WOK", "st": "00:35", "et": "00:39" },
+          { "locationName": "Guildford", "crs": "GLD", "st": "00:46", "et": "00:50" },
+          { "locationName": "Portsmouth Harbour", "crs": "PMH", "st": "01:45", "et": "01:49" }
+        ]},
+        { "callingPoint": [
+          { "locationName": "Basingstoke", "crs": "BSK", "st": "00:58", "et": "01:02", "detachFront": true },
+          { "locationName": "Southampton Central", "crs": "SOU", "st": "01:30", "et": "01:34" }
+        ]}
+      ]
+    }
+  ],
+  "busServices": [
+    {
+      "std": "00:05", "etd": "On time",
+      "operator": "South Western Railway", "operatorCode": "SW",
+      "serviceType": "bus", "serviceID": "SVC-WAT-BUS-1",
+      "destination": [{ "locationName": "Woking", "crs": "WOK" }],
+      "subsequentCallingPoints": [{ "callingPoint": [
+        { "locationName": "Woking", "crs": "WOK", "st": "01:10", "et": "On time" }
+      ]}]
+    }
+  ]
+}
