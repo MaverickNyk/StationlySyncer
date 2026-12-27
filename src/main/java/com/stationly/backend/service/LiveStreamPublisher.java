@@ -293,6 +293,17 @@ public class LiveStreamPublisher {
         }
     }
 
+    /** True when the reply says {@code "railPending": true} at the top level (backend not ready to say). */
+    static boolean railPendingIn(String reply) {
+        if (reply == null || reply.isBlank()) return false;
+        try {
+            com.fasterxml.jackson.databind.JsonNode p = REPLIES.readTree(reply).get("railPending");
+            return p != null && p.isBoolean() && p.booleanValue();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     /**
      * Every reply to a batch of boards says {@code rail}; one that does not is
      * from a backend older than National Rail (rolled back, say), which takes no
@@ -301,6 +312,12 @@ public class LiveStreamPublisher {
      */
     private void heardRail(String reply) {
         if (railSwitch == null) return;
+        // A backend worker that has not read its flags since it started says
+        // `railPending` instead: no answer yet, so the last one stands. Read as
+        // "no", every backend restart paused rail and reset the schedules
+        // (PR #208 review).
+        // With no answer at all yet, ask again in seconds, as after a failed ask.
+        if (railPendingIn(reply)) { railSwitch.askFailed(System.currentTimeMillis()); return; }
         Boolean rail = railIn(reply);
         railSwitch.backendSaid(Boolean.TRUE.equals(rail), System.currentTimeMillis());
     }

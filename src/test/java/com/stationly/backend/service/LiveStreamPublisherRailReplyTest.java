@@ -18,4 +18,16 @@ class LiveStreamPublisherRailReplyTest {
         assertNull(LiveStreamPublisher.railIn(""));
         assertNull(LiveStreamPublisher.railIn(null));
     }
+
+    @Test
+    void aBackendNotReadyYetSaysRailPendingAndThatIsNoAnswer() {
+        // PR #208 review: a worker that has not read its flags says railPending, and
+        // the Syncer keeps its last answer rather than reading it as "no".
+        assertTrue(LiveStreamPublisher.railPendingIn("{\"stations\":1,\"railPending\":true}"));
+        assertFalse(LiveStreamPublisher.railPendingIn("{\"stations\":1,\"rail\":false}"));
+        assertFalse(LiveStreamPublisher.railPendingIn("{\"x\":{\"railPending\":true}}"), "only at the top level");
+        assertFalse(LiveStreamPublisher.railPendingIn("{\"railPending\":\"true\"}"), "a boolean only");
+        assertFalse(LiveStreamPublisher.railPendingIn("not json"));
+        assertFalse(LiveStreamPublisher.railPendingIn(null));
+    }
 }
