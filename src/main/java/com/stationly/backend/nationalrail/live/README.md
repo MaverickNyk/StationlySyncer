@@ -14,9 +14,16 @@ out. Whole picture: stationly-backend `docs/national-rail/HANDOVER.md`.
 - **Only what people watch.** Nobody watching a station means no calls.
 - **The quota is the constraint.** National Rail allows light automated use up
   to 5,000 calls an hour; this path keeps under `nationalrail.live.calls-per-hour`
-  (3,500) and the backend's learning takes some of the rest.
+  (3,500) and the backend's own fetches and the website take some of the rest.
 - **Never invent a board.** A failed fetch publishes nothing; the app keeps
   what it had and labels its age.
+- **National Rail trains only** (owner, 2027-01-01). Overground, Elizabeth
+  line and Tube trains in National Rail's feed are left off rail boards; they
+  are on TfL's boards. Backend `docs/national-rail/CONTRACT.md` §4.1. A full
+  board holding them gets the plain board too (`MORE_ROWS`, 40 rows, TfL's
+  among them: two hours at Abbey Wood, less at a big station at the peak); a
+  quiet one fills up from the two hours after with its own trains only
+  (`withLater`; backend PR #219 review).
 
 ## Files
 
@@ -26,9 +33,9 @@ out. Whole picture: stationly-backend `docs/national-rail/HANDOVER.md`.
 | `RailCheckSchedule.java` | When each station is next checked: every 2 min to start, x1.5 per unchanged check up to 10 min (30 with no trains on the board), back to 2 on any change | Owner, 2026-12-26: "trains are not like TfL". At a fixed 30 s, 23 watched stations used the whole licence. Failures retry after 2 min; boards cut or refused at the gateway stay due |
 | `RailPollPlan.java` | Which stations this cycle, at most `max-per-cycle` | Late or refused boards go first, but take at most half the budget so a slow spell can't starve the rest; rotation, because a fixed order cut the same boards every cycle (code review 2026-12-22). |
 | `RailBoardSource.java` | Interface: where a board comes from | So staging can replay fixtures with the real pipeline. |
-| `LdbwsRestSource.java` | The real source: `GET …/GetDepBoardWithDetails/<CRS>` with `x-apikey` | At most 10 rows with details (the product's ceiling). One retry for a timeout, a 5xx, or a 429 naming the gateway's spike arrest (after 2 to 3 s; that refusal hits every consumer at once). Never retries other 429s. Hourly ceiling enforced in `take`. Busy stations need a second call for more trains. |
+| `LdbwsRestSource.java` | The real source: `GET …/GetDepBoardWithDetails/<CRS>` with `x-apikey` | At most 10 rows with details (the product's ceiling). One retry for a timeout, a 5xx, or a 429 naming the gateway's spike arrest (after 2 to 3 s; that refusal hits every consumer at once). Never retries other 429s. Hourly ceiling enforced in `take`. Busy stations need a second call for more trains. A full board holding TfL's own trains (`ldbws/TflRunTrains`) gets that second call too (2027-01-01): the transform leaves those rows out, so Abbey Wood's ten were five. Busy and quiet are judged on every row, TfL's included. |
 | `FixtureRailSource.java` | Staging only: replays recorded Waterloo and Paddington boards, times shifted to now | End-to-end testing before the key existed; any other station returns nothing rather than invented data. |
-| `RailStops.java` | Keeps each train's calling points as first seen | LDBWS gives stops for 10 trains a call; at Waterloo that's 10 minutes of the board, so "calling at Woking" missed trains (2026-12-17). Stops are timetable, so kept; live estimates never are. |
+| `RailStops.java` | Keeps each train's calling points as first seen | LDBWS gives stops for 10 trains a call; at Waterloo that's 10 minutes of the board, so "calling at Woking" missed trains (2026-12-17). Stops are timetable, so kept; live estimates never are. Never looks up a TfL train's stops (it is left off the board). |
 | `RailFcmTrim.java` | Trims a copy for FCM's 4 KB cap | A rail train is about 370 bytes, so full boards can exceed it and `FcmService` does no size check. Drops the latest trains first, then station messages to one short one; the stream and backend get the full board. Trains placed only by their stops (Eurostar) keep them. |
 | `RailFanOut.java`, `RailPublisher.java` | Sends to FCM, then the live stream | The same two consumers, same order, as TfL. A stream failure doesn't stop FCM. |
 | `RailSwitch.java` | Follows the backend's `nationalRail.enabled` | One Firestore listener on `app_config/feature_flags`, so switching off in the admin stops calls within a cycle with no deploy; that's what saves the quota. Two layers: the env/property floor and the live value. A slow Firestore never stops the Syncer. And the backend's own answer, which fails closed: until the backend says it takes rail boards (asked at startup, then once a minute while the answer is no), nothing is fetched, so rail needs the live stream to the backend. A reply with `railPending: true` (a backend worker that has not read its flags since it started) keeps the last answer, and with none yet asks again in 10 seconds (PR #208 review). |
