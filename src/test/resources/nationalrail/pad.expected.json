@@ -33,44 +33,6 @@
               "serviceId": "SVC-PAD-1"
             },
             {
-              "destId": "9100RDNG4AB",
-              "displayName": "Reading",
-              "platform": "",
-              "eta": "2026-12-12T07:48:00Z",
-              "std": "2026-12-12T07:48:00Z",
-              "status": "ON_TIME",
-              "operator": "Elizabeth line",
-              "operatorCode": "XR",
-              "coaches": 9,
-              "callsAt": [
-                "9100EALINGB",
-                "9100SLOUGH",
-                "9100RDNG4AB"
-              ],
-              "stops": [
-                {
-                  "name": "Ealing Broadway",
-                  "id": "9100EALINGB",
-                  "st": "07:56",
-                  "et": "On time"
-                },
-                {
-                  "name": "Slough",
-                  "id": "9100SLOUGH",
-                  "st": "08:20",
-                  "et": "On time"
-                },
-                {
-                  "name": "Reading",
-                  "id": "9100RDNG4AB",
-                  "st": "08:48",
-                  "et": "On time"
-                }
-              ],
-              "lineHint": "elizabeth-line",
-              "serviceId": "SVC-PAD-2"
-            },
-            {
               "destId": "9100BRSTLTM",
               "displayName": "Bristol Temple Meads",
               "platform": "",

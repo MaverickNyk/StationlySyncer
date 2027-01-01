@@ -34,7 +34,6 @@ public final class NationalRailBoardTransform {
     public static final String DIRECTION_ID = "all";
     private static final ZoneId LONDON = ZoneId.of("Europe/London");
     private static final Pattern CLOCK = Pattern.compile("^(\\d{1,2}):(\\d{2})$");
-    private static final Map<String, String> LINE_HINTS = Map.of("XR", "elizabeth-line", "LO", "overground");
     private static final DateTimeFormatter ISO = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'").withZone(ZoneId.of("UTC"));
 
     private NationalRailBoardTransform() {}
@@ -44,9 +43,12 @@ public final class NationalRailBoardTransform {
         Instant generated = parseInstant(board.getGeneratedAt());
         List<Row> rows = new ArrayList<>();
         if (!Boolean.FALSE.equals(board.getAreServicesAvailable()) && generated != null) {
-            add(rows, board.getTrainServices(), "train", generated, stationId, resolve);
-            add(rows, board.getBusServices(), "bus", generated, stationId, resolve);
-            add(rows, board.getFerryServices(), "ferry", generated, stationId, resolve);
+            // National Rail trains only: TfL's own (Overground, Elizabeth line,
+            // Tube), and the buses replacing them, are on TfL's boards
+            // (TflRunTrains). Lockstep with the backend's nationalRailTransform.ts.
+            add(rows, TflRunTrains.without(board.getTrainServices()), "train", generated, stationId, resolve);
+            add(rows, TflRunTrains.without(board.getBusServices()), "bus", generated, stationId, resolve);
+            add(rows, TflRunTrains.without(board.getFerryServices()), "ferry", generated, stationId, resolve);
         }
         // Ties by service id in plain code-unit order, as the backend twin
         // (nationalRailTransform.ts compares with < and >, not localeCompare:
@@ -213,7 +215,6 @@ public final class NationalRailBoardTransform {
         if (!callsAt.isEmpty()) item.setCallsAt(callsAt);
         if (!stops.isEmpty()) item.setStops(stops);
         if (resolved.size() > 1) item.setDestinations(resolved.stream().map(d -> new RailPredictionItem.Dest(d.id(), d.name())).toList());
-        if (svc.getOperatorCode() != null && LINE_HINTS.containsKey(svc.getOperatorCode())) item.setLineHint(LINE_HINTS.get(svc.getOperatorCode()));
         if (Boolean.TRUE.equals(svc.getIsCircularRoute())) item.setCircular(true);
         if (notBlank(svc.getServiceId())) item.setServiceId(svc.getServiceId());
         return item;

@@ -67,7 +67,7 @@ class LdbwsRestSourceTest {
                 int from = offset > 0 ? offset - 1 : 0;
                 if (ahead < from || ahead > offset + 120 || out.size() >= (plain ? 40 : 10)) continue;
                 Service c = new Service();
-                c.setServiceId(s.getServiceId()); c.setStd(s.getStd()); c.setEtd(s.getEtd());
+                c.setServiceId(s.getServiceId()); c.setStd(s.getStd()); c.setEtd(s.getEtd()); c.setOperatorCode(s.getOperatorCode());
                 if (!plain) c.setSubsequentCallingPoints(s.getSubsequentCallingPoints());
                 out.add(c);
             }
@@ -95,6 +95,53 @@ class LdbwsRestSourceTest {
             if (i % 2 == 0) api.train("t" + i, at, "CLJ", "WOK"); else api.train("t" + i, at, "CLJ", "RDG");
         }
         return api;
+    }
+
+    /**
+     * A train every twelve minutes from noon, every other one the Elizabeth
+     * line: ten cover 108 minutes, so the board is not busy by the clock.
+     * {@code tflFirst}: the Elizabeth line's at noon, so the eleventh (14:00) is
+     * one of theirs; else GWR's.
+     */
+    private static FakeLdbws sharedWithTfl(boolean tflFirst, boolean anyTfl) {
+        FakeLdbws api = new FakeLdbws();
+        for (int i = 0; i <= 10; i++) {
+            api.train("t" + i, LocalTime.of(12, 0).plusMinutes(12L * i), "EAL", "RDG");
+            boolean tfl = anyTfl && (i % 2 == 0) == tflFirst;
+            api.timetable.get(i).setOperatorCode(tfl ? "XR" : "GW");
+        }
+        return api;
+    }
+
+    @Test
+    void aFullBoardSharedWithTflGetsTheLongerListAndItsOwnTrainsStops() throws Exception {
+        // Owner, 2027-01-01: rail boards show National Rail trains only, so the
+        // ten were as few as five. With the plain board, two hours of them.
+        FakeLdbws api = sharedWithTfl(false, true);
+        LdbwsBoard b = api.at(12, 0);
+        assertEquals(List.of("details+0", "plain", "details+119"), api.calls, "GWR's 14:00 is looked up");
+        assertEquals(11, b.getTrainServices().size(), "the fetched board still holds every train; the transform leaves TfL's out");
+        Service last = b.getTrainServices().get(10);
+        assertEquals("GW", last.getOperatorCode());
+        assertFalse(stops(last).isEmpty(), "its stops came from the lookup");
+        var preds = com.stationly.backend.nationalrail.ldbws.NationalRailBoardTransform.transform(b, "9100EALINGB", crs -> "9100" + crs)
+                .getLines().get("national-rail").getDirs().get("all").getPreds();
+        assertEquals(6, preds.size(), "GWR's six in two hours, not its five in the first ten");
+        assertTrue(preds.stream().allMatch(p -> "GW".equals(p.getOperatorCode())));
+    }
+
+    @Test
+    void noStopsAreLookedUpForTflsOwnTrains() throws Exception {
+        FakeLdbws api = sharedWithTfl(true, true);
+        api.at(12, 0);
+        assertEquals(List.of("details+0", "plain"), api.calls, "the 14:00 without stops is the Elizabeth line's: not asked about");
+    }
+
+    @Test
+    void aBoardWithoutTflTrainsCostsWhatItDid() throws Exception {
+        FakeLdbws api = sharedWithTfl(false, false);
+        api.at(12, 0);
+        assertEquals(List.of("details+0"), api.calls, "ten GWR trains over 108 minutes: one call, as before");
     }
 
     @Test

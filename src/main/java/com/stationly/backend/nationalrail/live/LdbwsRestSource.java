@@ -3,6 +3,7 @@ package com.stationly.backend.nationalrail.live;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stationly.backend.nationalrail.ldbws.LdbwsBoard;
+import com.stationly.backend.nationalrail.ldbws.TflRunTrains;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -223,7 +224,15 @@ public class LdbwsRestSource implements RailBoardSource {
      *   any station at 1 am): the two hours after that, until there are ten, and
      *   how far ahead that makes it complete. An empty board at night said
      *   nothing about the first train of the day, or whether one was coming.
+     * <li><b>Shared with TfL</b> (ten, some of them TfL's own: Abbey Wood, Ealing
+     *   Broadway): the plain board and the stops too, as busy. The board shows
+     *   National Rail trains only ({@link TflRunTrains}), so its ten were as few
+     *   as five; with the plain board it still shows two hours of them.
      * </ul>
+     *
+     * Busy and quiet are judged on every train LDBWS sends, TfL's included: they
+     * say how much of the two hours the answer covers, which decides whether
+     * more has to be asked for. Only the transform leaves TfL's out.
      *
      * A station whose ten trains cover an hour costs one call. An extra call
      * failing leaves the board as it was.
@@ -238,10 +247,11 @@ public class LdbwsRestSource implements RailBoardSource {
         LdbwsBoard board = get(crs, uri(crs));
         long answeredNs = System.nanoTime();
         if (RailStops.services(board).size() < rows) return withLater(crs, board, nowMs);
-        if (!isBusy(board, rows)) return board;
-        // Only a busy board's stops are kept: only a busy board is filled from
-        // them and pruned (RailStops.fill). Kept for every board, they grew
-        // without end (code review, 2026-12-22).
+        if (!isBusy(board, rows) && !TflRunTrains.any(board)) return board;
+        // Only the stops of a board that gets the plain board (busy, or full and
+        // shared with TfL) are kept: only such a board is filled from them and
+        // pruned (RailStops.fill). Kept for every board, they grew without end
+        // (code review, 2026-12-22).
         stops.learn(crs, board, nowMs);
         try {
             merge(board, get(crs, plainUri(crs)));
