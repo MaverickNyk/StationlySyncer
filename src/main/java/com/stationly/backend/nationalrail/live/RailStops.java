@@ -4,6 +4,7 @@ import com.stationly.backend.nationalrail.ldbws.LdbwsBoard;
 import com.stationly.backend.nationalrail.ldbws.LdbwsBoard.CallingPoint;
 import com.stationly.backend.nationalrail.ldbws.LdbwsBoard.CallingPointList;
 import com.stationly.backend.nationalrail.ldbws.LdbwsBoard.Service;
+import com.stationly.backend.nationalrail.ldbws.TflRunTrains;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -83,7 +84,9 @@ final class RailStops {
     Service nextToAsk(String crs, LdbwsBoard board, long nowMs) {
         Station station = station(crs, nowMs);
         List<Service> unknown = services(board).stream()
-                .filter(s -> s.getServiceId() != null && !hasStops(s) && !station.stops.containsKey(s.getServiceId())).toList();
+                // TfL's own trains are left off the board (TflRunTrains): no call is spent on their stops.
+                .filter(s -> s.getServiceId() != null && !hasStops(s) && !station.stops.containsKey(s.getServiceId())
+                        && !TflRunTrains.is(s)).toList();
         if (unknown.isEmpty()) return null;
         if (unknown.size() < WORTH_ASKING && nowMs - station.askedMs < ASK_EVERY_MS) return null;
         station.askedMs = nowMs;

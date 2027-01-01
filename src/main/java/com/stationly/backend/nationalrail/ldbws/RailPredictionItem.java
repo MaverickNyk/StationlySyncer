@@ -33,6 +33,11 @@ public class RailPredictionItem {
     /** Every later stop as Darwin gave it (see the TS twin's RailStop). FCM drops it first. */
     private List<Stop> stops;
     private List<Dest> destinations;
+    /**
+     * Not set since 2027-01-01: it marked an Elizabeth line or Overground
+     * train, and those are no longer on rail boards (TflRunTrains). Kept
+     * because apps in the stores read it, as absent.
+     */
     private String lineHint;
     private Boolean circular;
     private String serviceId;

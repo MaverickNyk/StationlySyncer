@@ -16,4 +16,4 @@ the edge cases a recording may not contain.
 | File | Edge cases it carries |
 |---|---|
 | `wat-board.json` | on time, `HH:MM`, `Delayed`, `Cancelled` + reason, `No report`, uncertain `*`, no platform, replacement bus, train that splits (two calling-point lists), circular route, `???` CRS, past-midnight time |
-| `pad-board.json` | Elizabeth line (`XR`) and GWR mixed, platforms not available, station messages with HTML |
+| `pad-board.json` | Elizabeth line (`XR`) and GWR mixed: the `XR` train is left off the expected board (National Rail trains only, 2027-01-01, CONTRACT.md §4.1); platforms not available, station messages with HTML |
