@@ -116,7 +116,8 @@ class LdbwsRestSourceTest {
     @Test
     void aFullBoardSharedWithTflGetsTheLongerListAndItsOwnTrainsStops() throws Exception {
         // Owner, 2027-01-01: rail boards show National Rail trains only, so the
-        // ten were as few as five. With the plain board, two hours of them.
+        // ten were as few as five. With the plain board (40 trains, TfL's among
+        // them), two hours of them at a station like this.
         FakeLdbws api = sharedWithTfl(false, true);
         LdbwsBoard b = api.at(12, 0);
         assertEquals(List.of("details+0", "plain", "details+119"), api.calls, "GWR's 14:00 is looked up");
@@ -142,6 +143,45 @@ class LdbwsRestSourceTest {
         FakeLdbws api = sharedWithTfl(false, false);
         api.at(12, 0);
         assertEquals(List.of("details+0"), api.calls, "ten GWR trains over 108 minutes: one call, as before");
+    }
+
+    @Test
+    void aQuietBoardSharedWithTflFillsUpWithItsOwnTrainsNotTfls() throws Exception {
+        // Backend PR #219 review: six Elizabeth line trains and two GWR in the
+        // two hours, fewer than ten, so the two hours after are asked for.
+        // Counted with TfL's there was room for two, and the Elizabeth line's took it.
+        FakeLdbws api = new FakeLdbws();
+        String[][] trains = {
+            {"x1", "19:40", "XR"}, {"x2", "19:41", "XR"}, {"x3", "19:42", "XR"}, {"x4", "19:43", "XR"},
+            {"x5", "19:44", "XR"}, {"x6", "19:45", "XR"}, {"g1", "20:00", "GW"}, {"g2", "20:30", "GW"},
+            {"x7", "21:35", "XR"}, {"x8", "21:40", "XR"}, {"g3", "21:45", "GW"}, {"g4", "21:55", "GW"}, {"g5", "22:05", "GW"},
+        };
+        for (String[] t : trains) {
+            api.train(t[0], LocalTime.parse(t[1]), "RDG");
+            api.timetable.get(api.timetable.size() - 1).setOperatorCode(t[2]);
+        }
+        LdbwsBoard b = api.at(19, 30);
+        assertEquals(List.of("details+0", "details+119"), api.calls);
+        var preds = com.stationly.backend.nationalrail.ldbws.NationalRailBoardTransform.transform(b, "9100EALINGB", crs -> "9100" + crs)
+                .getLines().get("national-rail").getDirs().get("all").getPreds();
+        assertEquals(List.of("g1", "g2", "g3", "g4", "g5"), preds.stream().map(p -> p.getServiceId()).toList(), "GWR only, the later three too");
+        assertNotNull(b.getCoversUntil(), "every later train fitted, so it is known how far the board is complete");
+    }
+
+    @Test
+    void aFullBoardSharedWithTflWhoseFullListFailsIsNotPublishedShort() throws Exception {
+        // Backend PR #219 review: the shared board takes the busy board's path,
+        // so a failing plain board is skipped, then published said to be short.
+        FakeLdbws api = sharedWithTfl(false, true);
+        api.plainDown = true;
+        assertThrows(RailFetchException.class, () -> api.at(12, 0));
+        assertEquals(List.of("details+0", "plain"), api.calls, "no stops asked for a board not published");
+        assertThrows(RailFetchException.class, () -> api.at(12, 1));
+        LdbwsBoard ten = api.at(12, 2);
+        assertTrue(ten.isPartial(), "said to be short, so the trains held after these are kept");
+        var out = com.stationly.backend.nationalrail.ldbws.NationalRailBoardTransform.transform(ten, "9100EALINGB", c -> null);
+        assertEquals(Boolean.TRUE, out.getTrimmed());
+        assertEquals(5, out.getLines().get("national-rail").getDirs().get("all").getPreds().size(), "its own five of the ten");
     }
 
     @Test

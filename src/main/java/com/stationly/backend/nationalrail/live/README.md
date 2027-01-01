@@ -19,7 +19,11 @@ out. Whole picture: stationly-backend `docs/national-rail/HANDOVER.md`.
   what it had and labels its age.
 - **National Rail trains only** (owner, 2027-01-01). Overground, Elizabeth
   line and Tube trains in National Rail's feed are left off rail boards; they
-  are on TfL's boards. Backend `docs/national-rail/CONTRACT.md` §4.1.
+  are on TfL's boards. Backend `docs/national-rail/CONTRACT.md` §4.1. A full
+  board holding them gets the plain board too (`MORE_ROWS`, 40 rows, TfL's
+  among them: two hours at Abbey Wood, less at a big station at the peak); a
+  quiet one fills up from the two hours after with its own trains only
+  (`withLater`; backend PR #219 review).
 
 ## Files
 

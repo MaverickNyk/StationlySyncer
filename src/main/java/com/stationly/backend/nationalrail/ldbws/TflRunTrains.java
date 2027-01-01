@@ -16,8 +16,9 @@ import java.util.Set;
  * own station ids (910G…, 940G…), polled from TfL by this Syncer's TfL path,
  * which this class does not touch. {@link NationalRailBoardTransform} leaves
  * them out, buses replacing them too; {@code LdbwsRestSource} gives a full
- * board holding them the longer list, so a shared station still shows two
- * hours of its own trains, and {@code RailStops} spends no call on their stops.
+ * board holding them the longer list (up to 40 trains, TfL's among them), and
+ * fills a quiet one with its own trains only; {@code RailStops} spends no call
+ * on their stops.
  *
  * <p>Lockstep with stationly-backend {@code src/services/nationalRail/tflRunTrains.ts}:
  * same codes. docs/national-rail/CONTRACT.md §4.
