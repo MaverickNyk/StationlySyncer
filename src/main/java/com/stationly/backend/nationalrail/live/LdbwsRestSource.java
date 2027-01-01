@@ -3,6 +3,7 @@ package com.stationly.backend.nationalrail.live;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stationly.backend.nationalrail.ldbws.LdbwsBoard;
+import com.stationly.backend.nationalrail.ldbws.TflRunTrains;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -223,7 +224,21 @@ public class LdbwsRestSource implements RailBoardSource {
      *   any station at 1 am): the two hours after that, until there are ten, and
      *   how far ahead that makes it complete. An empty board at night said
      *   nothing about the first train of the day, or whether one was coming.
+     * <li><b>Shared with TfL</b> (ten, some of them TfL's own: Abbey Wood, Ealing
+     *   Broadway): the plain board and the stops too, as busy. The board shows
+     *   National Rail trains only ({@link TflRunTrains}), so its ten were as few
+     *   as five. The plain board is {@link #MORE_ROWS} trains, TfL's among them:
+     *   two hours at a station like Abbey Wood, less at a big one at the peak
+     *   (Clapham Junction, Stratford), as for every busy board (backend PR #219
+     *   review).
+     * <li>A quiet board shared with TfL counts only its own trains when it fills
+     *   up from the two hours after, and takes none of TfL's from them
+     *   ({@link #withLater}).
      * </ul>
+     *
+     * Busy and quiet are judged on every train LDBWS sends, TfL's included: they
+     * say how much of the two hours the answer covers, which decides whether
+     * more has to be asked for. Only the transform leaves TfL's out.
      *
      * A station whose ten trains cover an hour costs one call. An extra call
      * failing leaves the board as it was.
@@ -238,10 +253,11 @@ public class LdbwsRestSource implements RailBoardSource {
         LdbwsBoard board = get(crs, uri(crs));
         long answeredNs = System.nanoTime();
         if (RailStops.services(board).size() < rows) return withLater(crs, board, nowMs);
-        if (!isBusy(board, rows)) return board;
-        // Only a busy board's stops are kept: only a busy board is filled from
-        // them and pruned (RailStops.fill). Kept for every board, they grew
-        // without end (code review, 2026-12-22).
+        if (!isBusy(board, rows) && !TflRunTrains.any(board)) return board;
+        // Only the stops of a board that gets the plain board (busy, or full and
+        // shared with TfL) are kept: only such a board is filled from them and
+        // pruned (RailStops.fill). Kept for every board, they grew without end
+        // (code review, 2026-12-22).
         stops.learn(crs, board, nowMs);
         try {
             merge(board, get(crs, plainUri(crs)));
@@ -310,13 +326,17 @@ public class LdbwsRestSource implements RailBoardSource {
         java.util.List<LdbwsBoard.Service> trains = after(held.board().getTrainServices(), board),
                 buses = after(held.board().getBusServices(), board),
                 ferries = after(held.board().getFerryServices(), board);
-        int room = rows - RailStops.services(board).size();
+        // TfL's own trains are left off the board (TflRunTrains): they neither
+        // take its room nor count in it. Counted, 6 Elizabeth line and 2 GWR
+        // trains late in the evening left room for 2, and Elizabeth line trains
+        // took it (backend PR #219 review). The backend's addLater, the same.
+        int room = rows - own(board);
         // Cut short, here or by LDBWS: what follows the last train is not known.
         boolean all = trains.size() + buses.size() + ferries.size() <= room && RailStops.services(held.board()).size() < rows;
-        board.setTrainServices(append(board.getTrainServices(), trains.stream().limit(room).toList()));
-        room = rows - RailStops.services(board).size();
-        board.setBusServices(append(board.getBusServices(), buses.stream().limit(room).toList()));
-        room = rows - RailStops.services(board).size();
+        board.setTrainServices(append(board.getTrainServices(), trains.stream().limit(Math.max(0, room)).toList()));
+        room = rows - own(board);
+        board.setBusServices(append(board.getBusServices(), buses.stream().limit(Math.max(0, room)).toList()));
+        room = rows - own(board);
         board.setFerryServices(append(board.getFerryServices(), ferries.stream().limit(Math.max(0, room)).toList()));
         board.setCoversUntil(all ? ahead(held.board(), laterFrom + timeWindow) : null);
         return board;
@@ -349,7 +369,13 @@ public class LdbwsRestSource implements RailBoardSource {
         return held.stream()
                 .filter(s -> s.getServiceId() == null || !here.contains(s.getServiceId()))
                 .filter(s -> minutesAhead(s, board) >= timeWindow)
+                .filter(s -> !TflRunTrains.is(s))
                 .toList();
+    }
+
+    /** Trains, buses and ferries on {@code board} that it shows: not TfL's own ({@link TflRunTrains}). */
+    private static int own(LdbwsBoard board) {
+        return (int) RailStops.services(board).stream().filter(s -> !TflRunTrains.is(s)).count();
     }
 
     /** The minute {@code minutes} after {@code board} was made. */

@@ -53,6 +53,48 @@ class NationalRailBoardTransformTest {
         assertEquals(MAPPER.writeValueAsString(expected), MAPPER.writeValueAsString(actual));
     }
 
+    /** One service for the TfL-train tests: {@code code}'s to Reading at {@code std}. */
+    private static LdbwsBoard.Service svc(String id, String code, String std) {
+        LdbwsBoard.Service s = new LdbwsBoard.Service();
+        s.setServiceId(id); s.setStd(std); s.setEtd("On time"); s.setOperator(code); s.setOperatorCode(code);
+        LdbwsBoard.Location to = new LdbwsBoard.Location();
+        to.setLocationName("Reading"); to.setCrs("RDG");
+        s.setDestination(List.of(to));
+        return s;
+    }
+
+    @Test
+    void leavesOffTflsOwnTrainsAndTheBusesReplacingThem() throws Exception {
+        // Owner, 2027-01-01: National Rail boards show National Rail trains only.
+        // The backend twin's test of the same name holds it to the same result.
+        LdbwsBoard b = new LdbwsBoard();
+        b.setGeneratedAt("2026-12-12T07:31:00+00:00");
+        b.setLocationName("Ealing Broadway");
+        b.setTrainServices(List.of(svc("GW1", "GW", "07:40"), svc("XR1", "XR", "07:41"), svc("LO1", "LO", "07:42"),
+                svc("LT1", "LT", "07:43"), svc("lo2", "lo", "07:44")));
+        b.setBusServices(List.of(svc("XRB", "XR", "07:45"), svc("GWB", "GW", "07:46")));
+        Map<String, String> idx = crsIndex();
+        RailStationPayload out = NationalRailBoardTransform.transform(b, "9100EALINGB", idx::get);
+        List<RailPredictionItem> preds = out.getLines().get("national-rail").getDirs().get("all").getPreds();
+        assertEquals(List.of("GW1", "GWB"), preds.stream().map(RailPredictionItem::getServiceId).toList(), "GWR's train and bus only, any case of code");
+        assertTrue(preds.stream().allMatch(p -> p.getLineHint() == null), "no line hint is set any more");
+        b.setTrainServices(List.of(svc("XR1", "XR", "07:41")));
+        b.setBusServices(null);
+        assertTrue(NationalRailBoardTransform.transform(b, "9100EALINGB", idx::get)
+                .getLines().get("national-rail").getDirs().get("all").getPreds().isEmpty(), "TfL trains only: an empty board");
+    }
+
+    @Test
+    void tflsOwnCodesAreTheOvergroundTheElizabethLineAndTheTube() {
+        for (String c : List.of("LO", "XR", "LT", "lo", " xr ")) assertTrue(com.stationly.backend.nationalrail.ldbws.TflRunTrains.is(c), c);
+        // Merseyrail and the Tyne and Wear Metro are not TfL's; nor Lumo, c2c, Heathrow Express.
+        for (String c : new String[]{"ME", "TW", "LD", "CC", "HX", "GW", "", null, "LOX"}) {
+            assertFalse(com.stationly.backend.nationalrail.ldbws.TflRunTrains.is(c), String.valueOf(c));
+        }
+        assertEquals(java.util.Set.of("LO", "XR", "LT"), com.stationly.backend.nationalrail.ldbws.TflRunTrains.CODES,
+                "the backend's tflRunTrains.ts TFL_RUN_COMPANIES, in lockstep");
+    }
+
     @Test
     void omitsEveryEmptyNrFieldSoTfLStyleConsumersSeeNoNulls() throws Exception {
         String json = MAPPER.writeValueAsString(run("wat"));
